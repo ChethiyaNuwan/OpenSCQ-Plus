@@ -64,4 +64,3 @@ fun BatteryPill(name: String?, value: String, charging: Boolean) {
         }
     }
 }
-

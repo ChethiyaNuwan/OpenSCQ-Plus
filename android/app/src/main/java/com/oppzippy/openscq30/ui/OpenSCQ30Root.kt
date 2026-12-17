@@ -1,9 +1,5 @@
 package com.oppzippy.openscq30.ui
 
-import com.oppzippy.openscq30.ui.utils.backExitTransition
-import com.oppzippy.openscq30.ui.utils.backEnterTransition
-import com.oppzippy.openscq30.ui.theme.LightSystemBarIcons
-import com.oppzippy.openscq30.ui.theme.StageTheme
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -29,7 +25,11 @@ import com.oppzippy.openscq30.features.preferences.prefersDynamicColor
 import com.oppzippy.openscq30.features.soundcoredevice.service.ConnectionStatus
 import com.oppzippy.openscq30.ui.deviceselection.DeviceSelectionScreen
 import com.oppzippy.openscq30.ui.devicesettings.DeviceSettingsScreen
+import com.oppzippy.openscq30.ui.theme.LightSystemBarIcons
+import com.oppzippy.openscq30.ui.theme.StageTheme
 import com.oppzippy.openscq30.ui.utils.Loading
+import com.oppzippy.openscq30.ui.utils.backEnterTransition
+import com.oppzippy.openscq30.ui.utils.backExitTransition
 
 @Composable
 fun OpenSCQ30Root(viewModel: OpenSCQ30RootViewModel = hiltViewModel()) {

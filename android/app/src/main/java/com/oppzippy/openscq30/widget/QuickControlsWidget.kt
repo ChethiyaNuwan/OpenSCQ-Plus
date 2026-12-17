@@ -282,7 +282,10 @@ private fun Connected(context: Context, state: QuickControlsState.Connected, lay
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Artwork(context, kind, glow, battery, charging, side = artworkSize(if (showText) 30 else 8, 120))
                 if (showText) {
-                    Text(if (charging) "⚡$battery" else battery, style = TextStyle(color = white, fontSize = 14.sp, fontWeight = FontWeight.Medium))
+                    Text(
+                        if (charging) "⚡$battery" else battery,
+                        style = TextStyle(color = white, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                    )
                 }
             }
         }

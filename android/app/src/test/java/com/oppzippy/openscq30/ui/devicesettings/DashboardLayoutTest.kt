@@ -44,7 +44,9 @@ class DashboardLayoutTest {
 
     @Test
     fun settingsOnTheDashboardAreNotRepeated() {
-        assertTrue(dashboardControlIds.containsAll(listOf("volume", "auracast", "lightsMode", "batteryLevel", "playPause")))
+        assertTrue(
+            dashboardControlIds.containsAll(listOf("volume", "auracast", "lightsMode", "batteryLevel", "playPause")),
+        )
         // the equalizer card only opens the equalizer screen, which still needs this
         assertFalse("presetEqualizerProfile" in dashboardControlIds)
     }

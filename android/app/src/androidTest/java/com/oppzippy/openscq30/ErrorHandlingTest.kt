@@ -1,7 +1,7 @@
 package com.oppzippy.openscq30
 
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.oppzippy.openscq30.actions.addDemoDevice
 import com.oppzippy.openscq30.lib.bindings.DeviceModel
 import com.oppzippy.openscq30.lib.bindings.MacAddr6

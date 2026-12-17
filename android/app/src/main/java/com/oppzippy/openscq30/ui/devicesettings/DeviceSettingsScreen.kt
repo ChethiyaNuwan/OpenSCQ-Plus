@@ -1,7 +1,5 @@
 package com.oppzippy.openscq30.ui.devicesettings
 
-import com.oppzippy.openscq30.ui.utils.backExitTransition
-import com.oppzippy.openscq30.ui.utils.backEnterTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -28,8 +26,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.oppzippy.openscq30.R
-import com.oppzippy.openscq30.ui.theme.LightSystemBarIcons
-import com.oppzippy.openscq30.ui.theme.StageTheme
 import com.oppzippy.openscq30.features.equalizer.storage.LegacyEqualizerProfile
 import com.oppzippy.openscq30.features.soundcoredevice.service.ConnectionStatus
 import com.oppzippy.openscq30.lib.bindings.translateCategoryId
@@ -45,7 +41,11 @@ import com.oppzippy.openscq30.ui.devicesettings.screens.MigrateLegacyEqualizerPr
 import com.oppzippy.openscq30.ui.devicesettings.screens.QuickPresetsScreen
 import com.oppzippy.openscq30.ui.devicesettings.screens.SettingCategoryScreen
 import com.oppzippy.openscq30.ui.devicesettings.screens.StatusNotificationScreen
+import com.oppzippy.openscq30.ui.theme.LightSystemBarIcons
+import com.oppzippy.openscq30.ui.theme.StageTheme
 import com.oppzippy.openscq30.ui.utils.Loading
+import com.oppzippy.openscq30.ui.utils.backEnterTransition
+import com.oppzippy.openscq30.ui.utils.backExitTransition
 import kotlinx.coroutines.flow.Flow
 
 private const val EQUALIZER = "equalizer"
@@ -248,7 +248,9 @@ private fun DeviceSettingsNavigationScreen(
                 composable<Screen.SettingsCategory> { backStackEntry ->
                     val route = backStackEntry.toRoute<Screen.SettingsCategory>()
                     val settings by getSettingsInCategoryFlow(route.categoryId).collectAsState(emptyList())
-                    val importExportSettings = if (route.categoryId == EQUALIZER && EQUALIZER_IMPORT_EXPORT in categoryIds) {
+                    val importExportSettings = if (route.categoryId == EQUALIZER &&
+                        EQUALIZER_IMPORT_EXPORT in categoryIds
+                    ) {
                         getSettingsInCategoryFlow(EQUALIZER_IMPORT_EXPORT).collectAsState(emptyList()).value
                     } else {
                         emptyList()

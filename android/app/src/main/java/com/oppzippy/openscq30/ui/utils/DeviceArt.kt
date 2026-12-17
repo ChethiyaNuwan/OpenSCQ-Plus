@@ -49,20 +49,15 @@ fun DeviceArt(
 }
 
 /** The same artwork for places that can't show Compose content, such as widgets */
-fun DrawScope.drawDeviceArt(
-    kind: DeviceKind,
-    glow: List<Color>,
-    frame: LightFrame = LightFrame(),
-    beat: Float = 0f,
-) {
-        val unit = minOf(size.width / 200f, size.height / 120f)
-        val origin = Offset((size.width - 200f * unit) / 2, (size.height - 120f * unit) / 2)
-        val art = ArtScope(this, unit, origin, glow, frame, beat)
-        when (kind) {
-            DeviceKind.Speaker -> art.speaker()
-            DeviceKind.Earbuds -> art.earbuds()
-            DeviceKind.Headphones -> art.headphones()
-        }
+fun DrawScope.drawDeviceArt(kind: DeviceKind, glow: List<Color>, frame: LightFrame = LightFrame(), beat: Float = 0f) {
+    val unit = minOf(size.width / 200f, size.height / 120f)
+    val origin = Offset((size.width - 200f * unit) / 2, (size.height - 120f * unit) / 2)
+    val art = ArtScope(this, unit, origin, glow, frame, beat)
+    when (kind) {
+        DeviceKind.Speaker -> art.speaker()
+        DeviceKind.Earbuds -> art.earbuds()
+        DeviceKind.Headphones -> art.headphones()
+    }
 }
 
 private class ArtScope(
@@ -96,8 +91,10 @@ private class ArtScope(
     private fun ring(x: Float, y: Float, radius: Float, width: Float, alpha: Float = 1f) {
         val brush = when (glow.size) {
             0 -> Brush.linearGradient(listOf(detail, detail))
+
             // a single color still needs a darker side to be seen turning
             1 -> Brush.sweepGradient(listOf(glow[0], glow[0].copy(alpha = 0.35f), glow[0]), at(x, y))
+
             else -> Brush.sweepGradient(glow + glow.first(), at(x, y))
         }
         scope.rotate(frame.rotation, at(x, y)) {

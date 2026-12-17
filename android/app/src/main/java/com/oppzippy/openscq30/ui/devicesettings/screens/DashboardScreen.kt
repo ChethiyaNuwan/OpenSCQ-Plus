@@ -1,16 +1,10 @@
 package com.oppzippy.openscq30.ui.devicesettings.screens
 
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
-import androidx.compose.foundation.combinedClickable
-import com.oppzippy.openscq30.ui.utils.BatteryPill
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +33,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,7 +53,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.lib.bindings.translateCategoryId
@@ -73,6 +72,7 @@ import com.oppzippy.openscq30.ui.devicesettings.isCharging
 import com.oppzippy.openscq30.ui.theme.StageTheme
 import com.oppzippy.openscq30.ui.theme.stageAmber
 import com.oppzippy.openscq30.ui.theme.stageBone
+import com.oppzippy.openscq30.ui.utils.BatteryPill
 import com.oppzippy.openscq30.ui.utils.DeviceArt
 import com.oppzippy.openscq30.ui.utils.deviceKind
 import com.oppzippy.openscq30.ui.utils.lightFrame
@@ -407,50 +407,50 @@ private fun EffectPicker(
     }
     options.zip(labels).chunked(EFFECTS_PER_ROW).forEach { row ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        row.forEach { (option, label) ->
-            val isSelected = option == selected
-            val scheme = MaterialTheme.colorScheme
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(if (isSelected) scheme.primaryContainer else scheme.surfaceContainerHighest)
-                    .combinedClickable(
-                        role = Role.RadioButton,
-                        onLongClickLabel = stringResource(R.string.edit_colors),
-                        // the rainbow has no colors to edit
-                        onLongClick = onEditColors?.takeIf { option != "Rainbow" }?.let { { it(option) } },
-                        onClick = { onSelect(option) },
-                    )
-                    .semantics { this.selected = isSelected }
-                    .padding(vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val ringColors = effectColors(option, colors.takeIf { isSelected })
-                Canvas(Modifier.size(40.dp)) {
-                    val frame = lightFrame(option, seconds.value)
-                    val stroke = 6.dp.toPx()
-                    val brush = Brush.sweepGradient(
-                        if (ringColors.size > 1) {
-                            ringColors + ringColors.first()
-                        } else {
-                            listOf(ringColors[0], ringColors[0].copy(alpha = 0.25f), ringColors[0])
-                        },
-                    )
-                    rotate(frame.rotation) {
-                        drawCircle(
-                            brush,
-                            radius = (size.minDimension - stroke) / 2,
-                            alpha = frame.level,
-                            style = Stroke(stroke),
+            row.forEach { (option, label) ->
+                val isSelected = option == selected
+                val scheme = MaterialTheme.colorScheme
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(if (isSelected) scheme.primaryContainer else scheme.surfaceContainerHighest)
+                        .combinedClickable(
+                            role = Role.RadioButton,
+                            onLongClickLabel = stringResource(R.string.edit_colors),
+                            // the rainbow has no colors to edit
+                            onLongClick = onEditColors?.takeIf { option != "Rainbow" }?.let { { it(option) } },
+                            onClick = { onSelect(option) },
                         )
+                        .semantics { this.selected = isSelected }
+                        .padding(vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val ringColors = effectColors(option, colors.takeIf { isSelected })
+                    Canvas(Modifier.size(40.dp)) {
+                        val frame = lightFrame(option, seconds.value)
+                        val stroke = 6.dp.toPx()
+                        val brush = Brush.sweepGradient(
+                            if (ringColors.size > 1) {
+                                ringColors + ringColors.first()
+                            } else {
+                                listOf(ringColors[0], ringColors[0].copy(alpha = 0.25f), ringColors[0])
+                            },
+                        )
+                        rotate(frame.rotation) {
+                            drawCircle(
+                                brush,
+                                radius = (size.minDimension - stroke) / 2,
+                                alpha = frame.level,
+                                style = Stroke(stroke),
+                            )
+                        }
                     }
+                    Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                 }
-                Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
             }
-        }
-        repeat(EFFECTS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
+            repeat(EFFECTS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }

@@ -2,8 +2,6 @@
 
 package com.oppzippy.openscq30.ui.deviceselection
 
-import com.oppzippy.openscq30.ui.utils.backExitTransition
-import com.oppzippy.openscq30.ui.utils.backEnterTransition
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.LocalActivity
@@ -15,11 +13,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -37,6 +35,8 @@ import com.oppzippy.openscq30.ui.deviceselection.screens.SelectDeviceForPairingS
 import com.oppzippy.openscq30.ui.deviceselection.screens.SelectModelForPairingScreen
 import com.oppzippy.openscq30.ui.settings.SettingsPage
 import com.oppzippy.openscq30.ui.utils.PermissionCheck
+import com.oppzippy.openscq30.ui.utils.backEnterTransition
+import com.oppzippy.openscq30.ui.utils.backExitTransition
 import kotlinx.serialization.Serializable
 
 @Composable
@@ -68,10 +68,24 @@ fun DeviceSelectionScreen(
                 prompt = stringResource(R.string.location_permission_is_required),
                 onPermissionGranted = { viewModel.refreshPairedDevices() },
             ) {
-                DeviceSelectionContent(navController, viewModel, onDeviceSelected, connectedDevice, onDisconnect, onPowerOff)
+                DeviceSelectionContent(
+                    navController,
+                    viewModel,
+                    onDeviceSelected,
+                    connectedDevice,
+                    onDisconnect,
+                    onPowerOff,
+                )
             }
         } else {
-            DeviceSelectionContent(navController, viewModel, onDeviceSelected, connectedDevice, onDisconnect, onPowerOff)
+            DeviceSelectionContent(
+                navController,
+                viewModel,
+                onDeviceSelected,
+                connectedDevice,
+                onDisconnect,
+                onPowerOff,
+            )
         }
     }
 }
