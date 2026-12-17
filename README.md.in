@@ -1,63 +1,79 @@
-## About
+# OpenSCQ+
 
-OpenSCQ30 is free software for controlling settings for Soundcore headphones and earbuds. It was originally intended for the Soundcore Life Q30, after which the project was named, but a range of devices are now supported.
+Control your Soundcore speaker, earbuds or headphones without the official app: no account, no AI features, no analytics, and no internet permission on Android.
 
-### Supported Platforms
+OpenSCQ+ is free software built on [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30) by Kyle Scheuing. It is not affiliated with, or endorsed by, Anker or Soundcore.
 
-[x] Windows - Ready  
-[x] Linux - Ready  
-[x] Android - Ready  
-[ ] MacOS - Beta
+## Download
 
-### Supported Devices
+| Platform | Download |
+| --- | --- |
+| Android 8.0 or newer (most phones) | [APK, arm64](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-android-arm64-v8a.apk) |
+| Android, older 32-bit phones | [APK, armeabi-v7a](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-android-armeabi-v7a.apk) |
+| Windows 64-bit | [Installer](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-gui-installer-windows-x86_64.exe) |
+| macOS, Apple silicon | [App (zip)](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-gui-macos-arm64.app.zip) |
+| Linux x86_64 | [Binary](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-gui-linux-x86_64) |
 
-If there's a device not in this list that you want to see supported, check if there's an issue for it, and give the issue for it a 👍 so that I can sort by reactions and prioritize. Otherwise, please open an issue to request support for the device.
+All files, including command line builds, are on the [releases page](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases).
+
+The redesign described below is in the **Android app**. The desktop apps still use the OpenSCQ30 interface and are less tested.
+
+The macOS app is not notarized, so the first time, right click it and choose **Open**.
+
+## Screenshots
+
+| Devices | Dashboard | Light colors |
+| --- | --- | --- |
+| <img src="screenshots/android-devices.png" width="240" alt="Device list with battery and disconnect"> | <img src="screenshots/android-dashboard.png" width="240" alt="Equalizer and light effects"> | <img src="screenshots/android-colors.png" width="240" alt="Color picker"> |
+
+## Features
+
+- A dashboard per device: volume, playback, sound modes, equalizer and lights in one place
+- Equalizer with presets, custom profiles, import and export
+- Light effects, brightness and colors (hold an effect to change its colors)
+- Battery and charging status, disconnect and power off from the device list
+- A resizable home screen widget, from just the battery up to full controls
+- Finds which Soundcore model you are pairing from its Bluetooth name
+
+What is available depends on the device.
+
+## Supported devices
+
+Most of the support below comes from OpenSCQ30. The redesign has been tested on real hardware with the Soundcore Boom 2 Plus.
 
 @SUPPORTED_DEVICES_TABLE@
 
-## Installing
+To ask for a device, see [docs/request-soundcore-device.md](docs/request-soundcore-device.md).
 
-See [GitHub Releases](https://github.com/Oppzippy/OpenSCQ30/releases). All files are signed with [my GPG key](https://kylescheuing.com/publickey.txt).
+## Privacy
 
-[![Flathub](https://img.shields.io/flathub/v/com.oppzippy.OpenSCQ30)](https://flathub.org/apps/com.oppzippy.OpenSCQ30)
-[![IzzyOnDroid](https://img.shields.io/endpoint?url=https://apt.izzysoft.de/fdroid/api/v1/shield/com.oppzippy.openscq30)](https://apt.izzysoft.de/fdroid/index/apk/com.oppzippy.openscq30)
-
-[![Packaging status](https://repology.org/badge/vertical-allrepos/openscq30.svg)](https://repology.org/project/openscq30/versions)
-
-## Mirrors
-
-Issues and pull requests are accepted on both GitHub and Codeberg, although CI and releases are only on github.
-
-- GitHub: https://github.com/Oppzippy/OpenSCQ30
-- Codeberg: https://codeberg.org/Oppzippy/OpenSCQ30
-
-## Contributing
-
-### Code
-
-See [docs/development.md](docs/development.md)
-
-### Translations
-
-[![Translation status](https://translate.codeberg.org/widget/openscq30/multi-auto.svg)](https://translate.codeberg.org/engage/openscq30/)
-
-## Demo
-
-### Desktop
-
-[desktop-demo.webm](https://github.com/user-attachments/assets/3df615f5-2e5d-44e8-9604-f5175c11ea5b)
-
-### Android
-
-[android-demo.webm](https://github.com/user-attachments/assets/bf48a9f3-db73-4f26-b1e7-edac5f3fba32)
+OpenSCQ+ talks to your device over Bluetooth and stores its settings on your phone or computer. It does not collect or send any data.
 
 ## Building
 
-- Windows: [docs/build-windows.md](docs/build-windows.md)
-- MacOS: [docs/build-macos.md](docs/build-macos.md)
-- Linux: [docs/build-linux.md](docs/build-linux.md)
 - Android: [docs/build-android.md](docs/build-android.md)
+- Windows: [docs/build-windows.md](docs/build-windows.md)
+- macOS: [docs/build-macos.md](docs/build-macos.md)
+- Linux: [docs/build-linux.md](docs/build-linux.md)
 
-## Running Tests
+`just test` runs the unit and integration tests.
 
-`just test` will run all unit and integration tests. To run tests for a specific package, use `just gui/ test` for example.
+## Releasing
+
+1. Once, add the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Keep the keystore safe: updates must be signed with the same key.
+2. Set the version in `android/app/build.gradle.kts` (and raise `versionCode`), `packaging/macos/Info.plist` and `packaging/windows/setup.iss`.
+3. Push a tag such as `v1.0.0`. The build workflow drafts a release with every file attached.
+4. Check the draft and publish it.
+
+## Contributing
+
+Bug reports and pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see [SECURITY.md](SECURITY.md).
+
+## License and credits
+
+[GPL-3.0-or-later](LICENSE.txt).
+
+- [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30), Copyright (C) Kyle Scheuing and contributors: the device support this app is built on
+- [murkl's fork](https://github.com/murkl/OpenSCQ30): Boom 2 Plus work
+
+Soundcore and Anker are trademarks of Anker Innovations.
