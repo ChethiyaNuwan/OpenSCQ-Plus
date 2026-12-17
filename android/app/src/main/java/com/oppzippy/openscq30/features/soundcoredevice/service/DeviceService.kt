@@ -25,7 +25,9 @@ import com.oppzippy.openscq30.lib.bindings.OpenScq30Exception
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
 import com.oppzippy.openscq30.lib.bindings.SettingIdValuePair
 import com.oppzippy.openscq30.lib.wrapper.Value
+import com.oppzippy.openscq30.widget.QuickControlsWidget
 import com.oppzippy.openscq30.widget.SettingWidget
+import com.oppzippy.openscq30.widget.quickControlsState
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
@@ -61,7 +63,10 @@ class DeviceService : LifecycleService() {
         const val ACTION_SET_SETTING_VALUE = "com.oppzippy.openscq30.broadcast.SetSettingValue"
         const val ACTION_UPDATE_WIDGET = "com.oppzippy.openscq30.broadcast.UPDATE_WIDGET"
 
+        const val ACTION_UPDATE_QUICK_CONTROLS = "com.oppzippy.openscq30.broadcast.UpdateQuickControls"
+
         private val ACTIONS = listOf(
+            ACTION_UPDATE_QUICK_CONTROLS,
             ACTION_DISCONNECT,
             ACTION_QUICK_PRESET,
             ACTION_SEND_NOTIFICATION,
@@ -72,6 +77,22 @@ class DeviceService : LifecycleService() {
         const val INTENT_EXTRA_PRESET_SLOT_INDEX = "com.oppzippy.openscq30.presetNumber"
         const val INTENT_EXTRA_SETTING_ID = "com.oppzippy.openscq30.settingId"
         const val INTENT_EXTRA_SETTING_VALUE = "com.oppzippy.openscq30.settingValue"
+
+        /**
+         * Glance gives the intents of widget buttons a data uri to tell them apart, and a filter without a data
+         * scheme does not match those, so there is a second filter for them.
+         */
+        fun broadcastFilters(): List<IntentFilter> = listOf(null, "glance-action").map { scheme ->
+            IntentFilter().apply {
+                ACTIONS.forEach { addAction(it) }
+                scheme?.let { addDataScheme(it) }
+            }
+        }
+
+        private val _connectedMacAddress = MutableStateFlow<String?>(null)
+
+        /** The address of the device which is currently connected, if any */
+        val connectedMacAddress = _connectedMacAddress.asStateFlow()
 
         private val _isRunning = MutableStateFlow(false)
         val isRunning = _isRunning.asStateFlow()
@@ -166,6 +187,15 @@ class DeviceService : LifecycleService() {
                     }
                 }
 
+                ACTION_UPDATE_QUICK_CONTROLS -> {
+                    lifecycleScope.launch {
+                        QuickControlsWidget.updateAll(
+                            applicationContext,
+                            quickControlsState(applicationContext, session, connectionStatusFlow.value),
+                        )
+                    }
+                }
+
                 ACTION_UPDATE_WIDGET -> {
                     val appWidgetId =
                         intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
@@ -195,12 +225,9 @@ class DeviceService : LifecycleService() {
         lifecycleScope.launch { quickPresetNames.collectLatest { sendNotification() } }
         lifecycleScope.launch { featuredSettingIds.collectLatest { sendNotification() } }
 
-        ContextCompat.registerReceiver(
-            this,
-            broadcastReceiver,
-            IntentFilter().apply { ACTIONS.forEach { addAction(it) } },
-            ContextCompat.RECEIVER_NOT_EXPORTED,
-        )
+        broadcastFilters().forEach { filter ->
+            ContextCompat.registerReceiver(this, broadcastReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
 
         createNotificationChannel()
     }
@@ -218,6 +245,7 @@ class DeviceService : LifecycleService() {
                         connectionBackends(applicationContext, lifecycleScope),
                         macAddress,
                     )
+                    _connectedMacAddress.value = macAddress
                     connectionStatusFlow.value = ConnectionStatus.Connected(DeviceConnectionManager(device))
                 } catch (ex: OpenScq30Exception) {
                     Log.w(TAG, "error connecting to device", ex)
@@ -287,6 +315,7 @@ class DeviceService : LifecycleService() {
         MainScope().launch {
             SettingWidget().updateAllConnectionStatus(applicationContext, session, ConnectionStatus.Disconnected)
         }
+        _connectedMacAddress.value = null
         _isRunning.value = false
     }
 

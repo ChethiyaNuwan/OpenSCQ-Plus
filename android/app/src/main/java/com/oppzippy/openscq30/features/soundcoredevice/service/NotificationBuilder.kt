@@ -39,7 +39,7 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
                         translateDeviceModel(status.deviceManager.device.model()),
                     )
 
-                    is ConnectionStatus.Connecting -> context.getString(R.string.connecting_to, status.macAddress)
+                    is ConnectionStatus.Connecting -> context.getString(R.string.connecting)
 
                     ConnectionStatus.Disconnected -> context.getString(R.string.disconnected)
                 },

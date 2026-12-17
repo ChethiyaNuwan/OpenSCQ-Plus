@@ -137,6 +137,7 @@ class SettingWidget : GlanceAppWidget() {
     }
 
     suspend fun updatePairedDevices(context: Context, pairedDevices: List<PairedDevice>) {
+        QuickControlsWidget.updateAll(context, QuickControlsState.Disconnected(pairedDevices.firstOrNull()))
         val manager = GlanceAppWidgetManager(context)
         manager.getGlanceIds(javaClass).forEach { glanceId ->
             var isChanged = false
@@ -168,6 +169,7 @@ class SettingWidget : GlanceAppWidget() {
         session: OpenScq30Session,
         connectionStatus: ConnectionStatus,
     ) {
+        QuickControlsWidget.updateAll(context, quickControlsState(context, session, connectionStatus))
         val manager = GlanceAppWidgetManager(context)
 
         manager.getGlanceIds(javaClass).forEach { glanceId ->
@@ -188,7 +190,12 @@ class SettingWidget : GlanceAppWidget() {
                 ConnectionStatus.AwaitingConnection,
                 -> SettingWidgetState.Disconnected(session.pairedDevices())
 
-                is ConnectionStatus.Connecting -> SettingWidgetState.Connecting(connectionStatus.macAddress)
+                is ConnectionStatus.Connecting -> SettingWidgetState.Connecting(
+                    session.pairedDevices()
+                        .find { it.macAddress.equals(connectionStatus.macAddress, ignoreCase = true) }
+                        ?.let { translateDeviceModel(it.model) }
+                        ?: context.getString(R.string.app_name),
+                )
 
                 is ConnectionStatus.Connected -> {
                     try {
@@ -351,8 +358,6 @@ private fun Disconnected(context: Context, pairedDevices: List<PairedDevice>) {
                         color = GlanceTheme.colors.onSurfaceVariant,
                     )
                     Text(translateDeviceModel(pairedDevice.model), style = textStyle)
-                    Spacer(GlanceModifier.defaultWeight())
-                    Text(pairedDevice.macAddress, style = textStyle)
                 }
                 Spacer(GlanceModifier.height(4.dp))
             }
@@ -654,7 +659,7 @@ private fun ReadOnlySettingValue(settingId: String, value: String) {
 @Composable
 private fun defaultTextStyle(): TextStyle = TextStyle(color = GlanceTheme.colors.onSurface)
 
-private fun actionConnectToPairedDevice(context: Context, macAddress: String): Action = actionStartService(
+internal fun actionConnectToPairedDevice(context: Context, macAddress: String): Action = actionStartService(
     Intent(context, DeviceService::class.java).apply {
         putExtra(DeviceService.INTENT_EXTRA_MAC_ADDRESS, macAddress)
     },
@@ -670,7 +675,7 @@ private fun sendDisconnect(context: Context) {
     )
 }
 
-private fun actionSetSettingValue(context: Context, settingId: String, value: Value): Action = actionSendBroadcast(
+internal fun actionSetSettingValue(context: Context, settingId: String, value: Value): Action = actionSendBroadcast(
     Intent().apply {
         `package` = context.packageName
         action = DeviceService.ACTION_SET_SETTING_VALUE

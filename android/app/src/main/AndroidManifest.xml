@@ -87,6 +87,18 @@
                 android:resource="@xml/setting_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".widget.QuickControlsWidgetReceiver"
+            android:label="@string/quick_controls"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_controls_widget_info" />
+        </receiver>
+
         <activity
             android:name=".widget.SettingWidgetConfigurationActivity"
             android:exported="true">
