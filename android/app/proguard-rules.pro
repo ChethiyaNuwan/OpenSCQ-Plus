@@ -34,3 +34,7 @@
 -keepclassmembers class com.oppzippy.openscq30.features.preferences.Preferences {
     private android.content.SharedPreferences$OnSharedPreferenceChangeListener onChangeListener;
 }
+
+# The settings screens compare navigation routes with these class names, so release builds must not rename them
+-keepnames class com.oppzippy.openscq30.ui.devicesettings.Screen
+-keepnames class com.oppzippy.openscq30.ui.devicesettings.Screen$*

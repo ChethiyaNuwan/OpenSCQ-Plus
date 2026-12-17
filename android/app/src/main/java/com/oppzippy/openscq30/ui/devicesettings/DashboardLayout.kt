@@ -1,6 +1,7 @@
 package com.oppzippy.openscq30.ui.devicesettings
 
 import com.oppzippy.openscq30.lib.wrapper.Setting
+
 /**
  * A group of common controls on the dashboard.
  *
@@ -22,8 +23,8 @@ private val batterySettingIds = listOf("batteryLevel", "batteryLevelLeft", "batt
 val dashboardControlIds: Set<String> =
     cardTemplates.flatMap { it.settingIds }.minus("presetEqualizerProfile").plus(batterySettingIds)
         .plus(batterySettingIds.mapNotNull { chargingSettingId(it) })
-        // the speaker's own play/pause, which the media buttons replace
-        .plus("playPause")
+        // the media buttons replace the speaker's own play/pause, and the device list has the power off button
+        .plus(listOf("playPause", "powerOff"))
         .toSet()
 
 /** Categories that are opened from the dashboard, so they are not listed in all settings */
