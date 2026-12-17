@@ -44,6 +44,9 @@ impl ButtonLight {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct PlayPausePending(pub bool);
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct PowerOffPending(pub bool);
+
 /// Either xx.xx (seen: 03.12) or x.x.x (seen: 9.4.3) depending on the firmware. 5 bytes in both cases.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct A3134FirmwareVersion(String);

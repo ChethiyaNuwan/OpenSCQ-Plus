@@ -17,6 +17,10 @@ pub fn play_pause() -> packet::Outbound {
     packet::Outbound::new(Command([0x01, 0x91]), vec![0])
 }
 
+pub fn power_off() -> packet::Outbound {
+    packet::Outbound::new(Command([0x01, 0x89]), Vec::new())
+}
+
 pub fn request_button_light() -> packet::Outbound {
     packet::Outbound::new(super::inbound::ButtonLightPacket::COMMAND, Vec::new())
 }

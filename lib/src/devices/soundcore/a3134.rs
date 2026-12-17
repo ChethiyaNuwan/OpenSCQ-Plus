@@ -57,7 +57,10 @@ soundcore_device!(
         builder
             .module_collection()
             .add_a3134_volume(packet_io.clone());
-        builder.module_collection().add_a3134_play_pause(packet_io);
+        builder
+            .module_collection()
+            .add_a3134_play_pause(packet_io.clone());
+        builder.module_collection().add_a3134_power_off(packet_io);
         builder.a3134_auracast();
         builder.voice_prompt();
         builder.auto_power_off(AutoPowerOffDuration::five_ten_twenty_sixty());
@@ -241,6 +244,7 @@ mod tests {
             (SettingId::Auracast, true.into(), [0x10, 0x71], vec![1]),
             (SettingId::PlayPause, true.into(), [0x01, 0x91], vec![0]),
             (SettingId::PlayPause, true.into(), [0x01, 0x91], vec![0]),
+            (SettingId::PowerOff, true.into(), [0x01, 0x89], vec![]),
         ] {
             device
                 .assert_set_settings_response(

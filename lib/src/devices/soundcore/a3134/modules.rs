@@ -17,6 +17,7 @@ mod button_light;
 mod equalizer;
 mod lights;
 mod play_pause;
+mod power_off;
 mod serial_number_and_firmware_version;
 mod volume;
 

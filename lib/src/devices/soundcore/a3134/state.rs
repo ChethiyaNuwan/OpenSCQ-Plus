@@ -5,7 +5,7 @@ use crate::devices::soundcore::{
         packets::inbound::{A3134StateUpdatePacket, ButtonLightPacket},
         structures::{
             self, A3134EqualizerConfiguration, A3134FirmwareVersion, Auracast, BassUp, ButtonLight,
-            EqualizerBandTuning, Lights, PlayPausePending, Volume,
+            EqualizerBandTuning, Lights, PlayPausePending, PowerOffPending, Volume,
         },
     },
     common::{
@@ -30,6 +30,7 @@ pub struct A3134State {
     #[has(maybe)]
     button_light: Option<ButtonLight>,
     play_pause_pending: PlayPausePending,
+    power_off_pending: PowerOffPending,
 }
 
 impl A3134State {
@@ -63,6 +64,7 @@ impl A3134State {
             auracast,
             button_light: button_light.map(|packet| packet.0),
             play_pause_pending: PlayPausePending::default(),
+            power_off_pending: PowerOffPending::default(),
         }
     }
 }
