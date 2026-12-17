@@ -3,15 +3,15 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>OpenSCQ30</string>
+    <string>OpenSCQ+</string>
     <key>CFBundleDisplayName</key>
-    <string>OpenSCQ30</string>
+    <string>OpenSCQ+</string>
     <key>CFBundleIdentifier</key>
-    <string>com.oppzippy.OpenSCQ30</string>
+    <string>com.crescentric.openscqplus</string>
     <key>CFBundleVersion</key>
-    <string>2.13.0</string>
+    <string>1.0.0</string>
     <key>CFBundleShortVersionString</key>
-    <string>2.13.0</string>
+    <string>1.0.0</string>
     <key>CFBundleExecutable</key>
     <string>openscq30-gui</string>
     <key>CFBundlePackageType</key>
@@ -25,6 +25,6 @@
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSBluetoothAlwaysUsageDescription</key>
-    <string>OpenSCQ30 connects to your headphones over Bluetooth to read and change their settings.</string>
+    <string>OpenSCQ+ connects to your devices over Bluetooth to read and change their settings.</string>
 </dict>
 </plist>

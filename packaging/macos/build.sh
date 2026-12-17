@@ -5,7 +5,7 @@ script_path="$(readlink -f -- "$0")"
 script_dir="$(dirname -- "$script_path")"
 project_root="$script_dir/../.."
 input_binary="$project_root/build-output/openscq30-gui"
-app_dir="$project_root/build-output/OpenSCQ30.app"
+app_dir="$project_root/build-output/OpenSCQ+.app"
 
 rm -rf "$app_dir"
 mkdir -p "$app_dir/Contents/MacOS"

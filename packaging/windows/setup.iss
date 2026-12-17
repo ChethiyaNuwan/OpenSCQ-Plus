@@ -1,14 +1,14 @@
-#define AppName "OpenSCQ30"
+#define AppName "OpenSCQ+"
 #define AppExeName "openscq30-gui.exe"
-#define AppVersion "2.13.0"
+#define AppVersion "1.0.0"
 
 [Setup]
 AppName={#AppName}
 AppVersion={#AppVersion}
 VersionInfoVersion={#AppVersion}
 AppCopyright=(C) Kyle Scheuing
-AppPublisher=Oppzippy
-AppPublisherURL=https://github.com/Oppzippy/OpenSCQ30
+AppPublisher=Crescentric
+AppPublisherURL=https://github.com/ChethiyaNuwan/OpenSCQ-Plus
 OutputBaseFilename=openscq30-gui-installer
 WizardStyle=modern
 DefaultDirName={autopf}\{#AppName}
