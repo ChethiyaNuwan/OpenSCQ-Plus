@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.oppzippy.openscq30.BuildConfig
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
 
@@ -66,6 +67,7 @@ fun AppInfoScreen(onBackClick: () -> Unit) {
                 ) {
                     ProvideTextStyle(MaterialTheme.typography.bodyLarge) {
                         Text(stringResource(R.string.about_openscq_plus))
+                        Text(stringResource(R.string.version_number, BuildConfig.VERSION_NAME))
                         HtmlText(stringResource(R.string.source_code))
                     }
                 }
