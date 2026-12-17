@@ -1,6 +1,7 @@
 package com.oppzippy.openscq30
 
-import com.oppzippy.openscq30.actions.addAndConnectToDemoDevice
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
 import com.oppzippy.openscq30.actions.addDemoDevice
 import com.oppzippy.openscq30.lib.bindings.DeviceModel
 import com.oppzippy.openscq30.lib.bindings.MacAddr6
@@ -44,7 +45,9 @@ class ErrorHandlingTest : OpenSCQ30RootTestBase() {
     fun showsToastWhenErrorConnecting() {
         fakeSession.connectWithBackendsThrows = true
 
-        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3028"))
+        val modelName = translateDeviceModel("SoundcoreA3028")
+        addDemoDevice(composeRule, modelName)
+        composeRule.onNodeWithText(modelName).performClick()
 
         composeRule.waitForIdle() // wait for toast to be shown
         composeRule.waitUntil(

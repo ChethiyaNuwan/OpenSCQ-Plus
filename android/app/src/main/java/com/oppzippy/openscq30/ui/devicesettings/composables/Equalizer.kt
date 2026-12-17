@@ -1,5 +1,20 @@
 package com.oppzippy.openscq30.ui.devicesettings.composables
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,9 +56,25 @@ fun Equalizer(
     fractionDigits: Short,
     onValueChange: (index: Int, value: Short) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    // The shape of the whole profile, above the bars that change it
+    ReadOnlyEqualizer(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(72.dp)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        color = MaterialTheme.colorScheme.primary,
+        bands = bands,
+        values = values,
+        minValue = minValue,
+        maxValue = maxValue,
+        fractionDigits = fractionDigits,
+        drawHorizontalGuide = false,
+        strokeWidthDp = 3.dp,
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         bands.zip(values).forEachIndexed { index, (hz, value) ->
-            EqualizerRow(
+            EqualizerColumn(
+                modifier = Modifier.weight(1f),
                 hz = hz,
                 value = value,
                 minValue = minValue,
@@ -61,7 +91,8 @@ fun Equalizer(
 private val removeSecondDecimalRegex = Regex("^([^.]*\\.[^.]*)\\..*$")
 
 @Composable
-private fun EqualizerRow(
+private fun EqualizerColumn(
+    modifier: Modifier,
     hz: UShort,
     value: Short,
     minValue: Short,
@@ -75,39 +106,40 @@ private fun EqualizerRow(
         onValueChange = { onValueChange(it) },
     )
 
-    Column {
-        if (hz < 1000u) {
-            Text(stringResource(R.string.hz, hz.toInt()))
-        } else {
-            Text(
-                stringResource(
-                    R.string.khz,
-                    BigDecimal(hz.toInt()).divide(BigDecimal(1000)).toString(),
-                ),
-            )
-        }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            EqualizerSlider(
-                modifier = Modifier.weight(1f),
-                value = displayedValue,
-                minValue = minValue,
-                maxValue = maxValue,
-                fractionDigits = fractionDigits,
-                onValueChange = setDisplayedValue,
-            )
-            EqualizerTextInput(
-                modifier = Modifier.width(56.dp),
-                hz = hz,
-                value = displayedValue,
-                minValue = minValue,
-                maxValue = maxValue,
-                fractionDigits = fractionDigits,
-                onValueChange = setDisplayedValue,
-            )
-        }
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        EqualizerTextInput(
+            modifier = Modifier.fillMaxWidth(),
+            hz = hz,
+            value = displayedValue,
+            minValue = minValue,
+            maxValue = maxValue,
+            fractionDigits = fractionDigits,
+            onValueChange = setDisplayedValue,
+        )
+        EqualizerBar(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(260.dp),
+            value = displayedValue,
+            minValue = minValue,
+            maxValue = maxValue,
+            fractionDigits = fractionDigits,
+            onValueChange = setDisplayedValue,
+        )
+        Text(
+            // Short labels, since as many as ten have to fit side by side
+            text = if (hz < 1000u) {
+                hz.toString()
+            } else {
+                BigDecimal(hz.toInt()).divide(BigDecimal(1000)).stripTrailingZeros().toPlainString() + "k"
+            },
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+        )
     }
 }
 
@@ -133,11 +165,12 @@ private fun EqualizerTextInput(
     BasicTextField(
         modifier = modifier
             .testTag("equalizerInput$hz")
+            .clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .padding(5.dp)
-            .clip(RoundedCornerShape(2.dp)),
-        textStyle = MaterialTheme.typography.bodyMedium.copy(
+            .padding(vertical = 6.dp),
+        textStyle = MaterialTheme.typography.labelMedium.copy(
             color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
         ),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.DecimalSigned),
@@ -156,9 +189,10 @@ private fun EqualizerTextInput(
     )
 }
 
+/** A vertical slider, filled from the 0dB line towards the value */
 @Composable
-private fun EqualizerSlider(
-    modifier: Modifier = Modifier,
+private fun EqualizerBar(
+    modifier: Modifier,
     value: Short,
     minValue: Short,
     maxValue: Short,
@@ -166,16 +200,53 @@ private fun EqualizerSlider(
     onValueChange: (Short) -> Unit,
 ) {
     val divisor = 10f.pow(fractionDigits.toInt())
-    Slider(
-        modifier = modifier.testTag("equalizerSlider"),
-        value = value.toFloat() / divisor,
-        onValueChange = {
-            onValueChange((it * divisor).roundToInt().toShort())
-        },
-        valueRange = (minValue.toFloat() / divisor)..(maxValue.toFloat() / divisor),
-        // The min/max values are not included in the steps number
-        steps = (maxValue - minValue) - 1,
-    )
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val fill = MaterialTheme.colorScheme.primary
+    val guide = MaterialTheme.colorScheme.outline
+
+    fun valueAt(y: Float, height: Int, padding: Float): Short {
+        val fraction = 1f - ((y - padding) / (height - 2 * padding)).coerceIn(0f, 1f)
+        return (minValue + fraction * (maxValue - minValue)).roundToInt().toShort()
+    }
+
+    Canvas(
+        modifier
+            .testTag("equalizerSlider")
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(
+                    value / divisor,
+                    (minValue / divisor)..(maxValue / divisor),
+                )
+                setProgress {
+                    currentOnValueChange((it * divisor).roundToInt().toShort())
+                    true
+                }
+            }
+            .pointerInput(minValue, maxValue) {
+                detectTapGestures { currentOnValueChange(valueAt(it.y, size.height, 10.dp.toPx())) }
+            }
+            .pointerInput(minValue, maxValue) {
+                detectVerticalDragGestures { change, _ ->
+                    change.consume()
+                    currentOnValueChange(valueAt(change.position.y, size.height, 10.dp.toPx()))
+                }
+            },
+    ) {
+        val padding = 10.dp.toPx()
+        val usable = size.height - 2 * padding
+        fun yOf(v: Float) = padding + usable * (1f - (v - minValue) / (maxValue - minValue))
+        val x = size.width / 2
+        val width = 8.dp.toPx()
+        val valueY = yOf(value.toFloat())
+        val zeroY = yOf(0f.coerceIn(minValue.toFloat(), maxValue.toFloat()))
+
+        drawLine(track, Offset(x, padding), Offset(x, size.height - padding), width, StrokeCap.Round)
+        drawLine(fill, Offset(x, zeroY), Offset(x, valueY), width, StrokeCap.Round)
+        drawLine(guide, Offset(x - width, zeroY), Offset(x + width, zeroY), 1.dp.toPx())
+        drawCircle(fill, 9.dp.toPx(), Offset(x, valueY))
+        drawCircle(Color.White, 3.dp.toPx(), Offset(x, valueY))
+    }
 }
 
 @Preview(showBackground = true)

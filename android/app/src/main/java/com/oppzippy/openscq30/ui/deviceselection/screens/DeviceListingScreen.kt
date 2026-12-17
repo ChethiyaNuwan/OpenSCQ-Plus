@@ -1,5 +1,7 @@
 package com.oppzippy.openscq30.ui.deviceselection.screens
 
+import androidx.compose.ui.platform.testTag
+import com.oppzippy.openscq30.ui.deviceselection.ConnectedDevice
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +52,9 @@ fun DeviceListingScreen(
     onSettingsClick: () -> Unit = {},
     onUnpair: (PairedDevice) -> Unit = {},
     onAddDeviceClick: () -> Unit = {},
+    connectedDevice: ConnectedDevice? = null,
+    onDisconnect: () -> Unit = {},
+    onPowerOff: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -111,6 +116,9 @@ fun DeviceListingScreen(
                         modifier = Modifier.fillMaxSize(),
                         onDeviceClick = onDeviceClick,
                         onUnpair = onUnpair,
+                        connectedDevice = connectedDevice,
+                        onDisconnect = onDisconnect,
+                        onPowerOff = onPowerOff,
                     )
                 }
             }
@@ -136,6 +144,9 @@ private fun DeviceList(
     modifier: Modifier = Modifier,
     onDeviceClick: (device: PairedDevice) -> Unit = {},
     onUnpair: (device: PairedDevice) -> Unit = {},
+    connectedDevice: ConnectedDevice? = null,
+    onDisconnect: () -> Unit = {},
+    onPowerOff: () -> Unit = {},
 ) {
     var deviceToUnpair: PairedDevice? by remember { mutableStateOf(null) }
 
@@ -170,7 +181,7 @@ private fun DeviceList(
     }
 
     LazyColumn(
-        modifier = modifier,
+        modifier = modifier.testTag("deviceList"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
         userScrollEnabled = true,
@@ -183,8 +194,10 @@ private fun DeviceList(
                 ),
                 model = device.model,
                 name = translateDeviceModel(device.model),
-                macAddress = device.macAddress,
                 isDemo = device.isDemo,
+                connected = connectedDevice?.takeIf { it.macAddress.equals(device.macAddress, ignoreCase = true) },
+                onDisconnect = onDisconnect,
+                onPowerOff = onPowerOff,
             )
         }
     }

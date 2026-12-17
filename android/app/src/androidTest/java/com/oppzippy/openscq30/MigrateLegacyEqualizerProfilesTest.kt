@@ -4,6 +4,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.oppzippy.openscq30.actions.addAndConnectToDemoDevice
 import com.oppzippy.openscq30.features.equalizer.storage.LegacyEqualizerProfile
 import com.oppzippy.openscq30.features.equalizer.storage.LegacyEqualizerProfileDao
@@ -36,10 +37,13 @@ class MigrateLegacyEqualizerProfilesTest : OpenSCQ30RootTestBase() {
         )
         addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3028"))
 
+        composeRule.onNodeWithContentDescription(getString(R.string.all_settings)).performClick()
         composeRule.onNodeWithText(getString(R.string.migrate_legacy_equalizer_profiles)).performClick()
         composeRule.onNodeWithText(getString(R.string.migrate)).performClick()
+        // back to all settings, then to the dashboard
         composeRule.onNodeWithContentDescription(getString(R.string.back)).performClick()
-        composeRule.onNodeWithText(getString(R.string.equalizer)).performClick()
+        composeRule.onNodeWithContentDescription(getString(R.string.back)).performClick()
+        composeRule.onNodeWithText(getString(R.string.equalizer)).performScrollTo().performClick()
         composeRule.onNodeWithTag(translateSettingId("customEqualizerProfile") + " select").performClick()
         composeRule.onNodeWithText("Test Legacy Profile").performClick()
         composeRule.onNodeWithText("1.0").assertExists()

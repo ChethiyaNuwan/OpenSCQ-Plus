@@ -65,6 +65,7 @@ fun AppInfoScreen(onBackClick: () -> Unit) {
                     modifier = Modifier.fillMaxHeight(),
                 ) {
                     ProvideTextStyle(MaterialTheme.typography.bodyLarge) {
+                        Text(stringResource(R.string.about_openscq_plus))
                         HtmlText(stringResource(R.string.source_code))
                     }
                 }

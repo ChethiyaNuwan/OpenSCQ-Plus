@@ -8,10 +8,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -75,32 +77,37 @@ fun ReadOnlyEqualizer(
             values = values,
         )
         val canvasSpacePoints = unscaledPoints.map { it * sizeWithoutPadding + padding }
-        // line
-        drawPoints(
-            canvasSpacePoints.zipWithNext().flatMap { listOf(it.first, it.second) },
-            pointMode = PointMode.Lines,
-            color = color,
-            cap = StrokeCap.Round,
-            strokeWidth = strokeWidth,
-        )
+        val line = Path().apply { smoothLineThrough(canvasSpacePoints, size.height) }
         // shading below the line
         drawPath(
             Path().apply {
-                val leftEdgeX = canvasSpacePoints.first().x - strokeWidth
-                val rightEdgeX = canvasSpacePoints.last().x + strokeWidth
-
-                // top line
-                moveTo(leftEdgeX, canvasSpacePoints.first().y)
-                canvasSpacePoints.forEach { lineTo(it.x, it.y) }
-                lineTo(rightEdgeX, canvasSpacePoints.last().y)
-
-                // bottom line
-                lineTo(rightEdgeX, size.height)
-                lineTo(leftEdgeX, size.height)
+                addPath(line)
+                lineTo(canvasSpacePoints.last().x, size.height)
+                lineTo(canvasSpacePoints.first().x, size.height)
                 close()
             },
-            color = color,
-            alpha = 0.3f,
+            brush = Brush.verticalGradient(listOf(color.copy(alpha = 0.45f), color.copy(alpha = 0.03f))),
+        )
+        drawPath(line, color = color, style = Stroke(strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+/** A Catmull-Rom spline, which passes through every point without corners */
+private fun Path.smoothLineThrough(points: List<Offset>, height: Float) {
+    moveTo(points.first().x, points.first().y)
+    for (i in 0 until points.size - 1) {
+        val before = points[maxOf(i - 1, 0)]
+        val from = points[i]
+        val to = points[i + 1]
+        val after = points[minOf(i + 2, points.size - 1)]
+        // kept inside the canvas so that bands at the limits don't get cut off
+        cubicTo(
+            from.x + (to.x - before.x) / 6f,
+            (from.y + (to.y - before.y) / 6f).coerceIn(0f, height),
+            to.x - (after.x - from.x) / 6f,
+            (to.y - (after.y - from.y) / 6f).coerceIn(0f, height),
+            to.x,
+            to.y,
         )
     }
 }

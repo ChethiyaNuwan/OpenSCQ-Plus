@@ -1,5 +1,8 @@
 package com.oppzippy.openscq30
 
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -61,8 +64,8 @@ class NotificationTest : OpenSCQ30RootTestBase() {
         uiDevice.openNotification()
         uiDevice.wait(Until.hasObject(notificationTitle), 5000)
         uiDevice.findObject(notificationTitle).click()
-        uiDevice.wait(Until.hasObject(By.pkg("com.oppzippy.openscq30.debug")), 5000)
-        assertEquals("com.oppzippy.openscq30.debug", uiDevice.currentPackageName)
+        uiDevice.wait(Until.hasObject(By.pkg("com.crescentric.openscqplus.debug")), 5000)
+        assertEquals("com.crescentric.openscqplus.debug", uiDevice.currentPackageName)
     }
 
     @Test
@@ -88,6 +91,7 @@ class NotificationTest : OpenSCQ30RootTestBase() {
     fun quickPresetButtonsWork() {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3028"))
         // Create the quick preset
+        composeRule.onNodeWithContentDescription(getString(R.string.all_settings)).performClick()
         composeRule.onNodeWithText(getString(R.string.quick_presets)).performClick()
         composeRule.onNodeWithContentDescription(getString(R.string.create)).performClick()
         composeRule.onNodeWithText(getString(R.string.name)).performTextInput("My Preset 1")
@@ -101,11 +105,10 @@ class NotificationTest : OpenSCQ30RootTestBase() {
         composeRule.onNodeWithTag(getString(R.string.quick_preset_slot_x, 1) + " select").performClick()
         composeRule.onNodeWithText("My Preset 1").performClick()
         composeRule.onNodeWithContentDescription(getString(R.string.back)).performClick()
-        // Change the ambient sound mode away from the quick preset
-        composeRule.onNodeWithText("Sound Modes").performClick()
-        composeRule.onNodeWithText("Noise Canceling").performClick()
-        composeRule.onNodeWithText("Normal").performClick()
-        composeRule.onNodeWithText("Noise Canceling").assertDoesNotExist()
+        // Change the ambient sound mode away from the quick preset, which is on the dashboard
+        composeRule.onNodeWithContentDescription(getString(R.string.back)).performClick()
+        composeRule.onNodeWithText("Normal").performScrollTo().performClick()
+        composeRule.onNodeWithText("Noise Canceling").assertIsNotSelected()
         composeRule.waitForIdle()
 
         // Activate the quick preset via the notification
@@ -115,7 +118,7 @@ class NotificationTest : OpenSCQ30RootTestBase() {
         notification.findObject(By.text(Pattern.compile("My Preset 1", Pattern.CASE_INSENSITIVE))).click()
         uiDevice.pressBack()
 
-        composeRule.onNodeWithText("Noise Canceling")
-            .assertExists("ambient sound mode should change when activating quick preset")
+        // ambient sound mode should change when activating quick preset
+        composeRule.onNodeWithText("Noise Canceling").assertIsSelected()
     }
 }

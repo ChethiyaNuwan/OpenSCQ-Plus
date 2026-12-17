@@ -2,6 +2,13 @@
 
 package com.oppzippy.openscq30.ui.devicesettings.screens
 
+import androidx.compose.foundation.layout.padding
+import com.oppzippy.openscq30.ui.devicesettings.composables.ColorSwatches
+import com.oppzippy.openscq30.ui.devicesettings.composables.ColorSlot
+import com.oppzippy.openscq30.lib.bindings.translateCategoryId
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.Tab
+import androidx.compose.material3.PrimaryTabRow
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.text.format.DateFormat
@@ -24,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -75,12 +83,39 @@ fun SettingCategoryScreen(
     categoryId: String,
     settings: List<Pair<String, Setting>>,
     setSettings: (List<Pair<String, Value>>) -> Unit,
+    importExportSettings: List<Pair<String, Setting>> = emptyList(),
 ) {
     val override = categoryScreenOverrides[categoryId]?.find { it.shouldOverride(deviceModel, settings) }
     if (override != null) {
-        override.Screen(settings, setSettings)
+        override.Screen(
+            settings,
+            setSettings,
+            importExport = importExportSettings.takeIf { it.isNotEmpty() }?.let {
+                { FallbackSettingCategoryScreen(it, setSettings) }
+            },
+        )
     } else {
-        FallbackSettingCategoryScreen(settings, setSettings)
+        if (importExportSettings.isEmpty()) {
+            FallbackSettingCategoryScreen(settings, setSettings)
+        } else {
+            // Tabs, so that the lists of profiles to export are not mixed in with the equalizer itself
+            var tab by remember { mutableIntStateOf(0) }
+            Column {
+                PrimaryTabRow(tab) {
+                    Tab(
+                        selected = tab == 0,
+                        onClick = { tab = 0 },
+                        text = { Text(translateCategoryId(categoryId)) },
+                    )
+                    Tab(
+                        selected = tab == 1,
+                        onClick = { tab = 1 },
+                        text = { Text(stringResource(R.string.import_export)) },
+                    )
+                }
+                FallbackSettingCategoryScreen(if (tab == 0) settings else importExportSettings, setSettings)
+            }
+        }
     }
 }
 
@@ -89,103 +124,124 @@ private fun FallbackSettingCategoryScreen(
     settings: List<Pair<String, Setting>>,
     setSettings: (List<Pair<String, Value>>) -> Unit,
 ) {
-    fun setSetting(settingId: String, value: Value) {
-        setSettings(listOf(Pair(settingId, value)))
-    }
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        settings.forEach { (settingId, setting) ->
-            val name = translateSettingId(settingId)
-            when (setting) {
-                is Setting.ToggleSetting -> Toggle(
-                    name = name,
-                    isEnabled = setting.value,
-                    onChange = { setSetting(settingId, it.toValue()) },
-                )
-
-                is Setting.EqualizerSetting -> Equalizer(
-                    name = name,
-                    setting = setting,
-                    onChange = { setSetting(settingId, it.toValue()) },
-                )
-
-                is Setting.I32RangeSetting -> I32Range(
-                    name = name,
-                    range = setting.setting,
-                    value = setting.value,
-                    onChange = { setSetting(settingId, it.toValue()) },
-                )
-
-                is Setting.InformationSetting -> InformationSetting(name, setting.translatedValue)
-
-                is Setting.SelectSetting -> StandardSelect(
-                    name = name,
-                    setting = setting,
-                    onChange = { setSetting(settingId, it.toValue()) },
-                )
-
-                is Setting.OptionalSelectSetting -> OptionalSelect(
-                    name = name,
-                    setting = setting,
-                    onChange = { setSetting(settingId, it.toValue()) },
-                )
-
-                is Setting.PresetEqualizerProfileSelect -> OptionalSelect(
-                    name = name,
-                    setting = Setting.OptionalSelectSetting(setting = setting.select, value = setting.value),
-                    onChange = { setSetting(settingId, it.toValue()) },
-                )
-
-                is Setting.ModifiableSelectSetting -> ModifiableSelect(
-                    name = name,
-                    setting = setting,
-                    onChange = { setSetting(settingId, it) },
-                )
-
-                is Setting.MultiSelectSetting -> MultiSelect(
-                    name = name,
-                    setting = setting,
-                    onChange = { setSetting(settingId, it) },
-                )
-
-                is Setting.HueColorPicker -> HueColorPicker(
-                    name = name,
-                    hue = setting.hue,
-                    onChange = { setSetting(settingId, it.toValue()) },
-                )
-
-                is Setting.ColorPicker -> RgbColorPicker(
-                    name = name,
-                    color = Color(setting.red, setting.green, setting.blue),
-                    onChange = { setSetting(settingId, it.toValue()) },
-                )
-
-                is Setting.MultiSelectWithRemoveSetting -> MultiSelectWithRemove(
-                    name = name,
-                    setting = setting,
-                    onChange = { setSetting(settingId, it) },
-                )
-
-                is Setting.ImportStringSetting -> ImportString(
-                    name = name,
-                    confirmationMessage = setting.confirmationMessage,
-                    onImport = { setSetting(settingId, it.toValue()) },
-                )
-
-                is Setting.Action -> Action(
-                    name = name,
-                    onExecute = { setSetting(settingId, true.toValue()) },
-                )
-
-                is Setting.TimeOfDay -> TimeOfDay(
-                    name = name,
-                    time = setting.getLocalTime(),
-                    onChange = { setSetting(settingId, (it.hour * 60 + it.minute).toValue()) },
-                )
+        // the colors of the current light effect are all that can be shown here, and some effects have none
+        if (settings.isEmpty()) {
+            Text(
+                stringResource(R.string.nothing_to_change),
+                modifier = Modifier.padding(24.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        // the colors are edited together, where the first of them is
+        val colors = settings.mapNotNull { (settingId, setting) ->
+            (setting as? Setting.ColorPicker)?.let {
+                ColorSlot(settingId, translateSettingId(settingId), Color(it.red, it.green, it.blue))
             }
         }
+        settings.forEach { (settingId, setting) ->
+            if (setting !is Setting.ColorPicker) {
+                SettingControl(settingId, setting, setSettings)
+            } else if (settingId == colors.first().settingId) {
+                ColorSwatches(colors) { ids, hex -> setSettings(ids.map { it to hex.toValue() }) }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingControl(settingId: String, setting: Setting, setSettings: (List<Pair<String, Value>>) -> Unit) {
+    fun setSetting(settingId: String, value: Value) {
+        setSettings(listOf(Pair(settingId, value)))
+    }
+    val name = translateSettingId(settingId)
+    when (setting) {
+        is Setting.ToggleSetting -> Toggle(
+            name = name,
+            isEnabled = setting.value,
+            onChange = { setSetting(settingId, it.toValue()) },
+        )
+
+        is Setting.EqualizerSetting -> Equalizer(
+            name = name,
+            setting = setting,
+            onChange = { setSetting(settingId, it.toValue()) },
+        )
+
+        is Setting.I32RangeSetting -> I32Range(
+            name = name,
+            range = setting.setting,
+            value = setting.value,
+            onChange = { setSetting(settingId, it.toValue()) },
+        )
+
+        is Setting.InformationSetting -> InformationSetting(name, setting.translatedValue)
+
+        is Setting.SelectSetting -> StandardSelect(
+            name = name,
+            setting = setting,
+            onChange = { setSetting(settingId, it.toValue()) },
+        )
+
+        is Setting.OptionalSelectSetting -> OptionalSelect(
+            name = name,
+            setting = setting,
+            onChange = { setSetting(settingId, it.toValue()) },
+        )
+
+        is Setting.PresetEqualizerProfileSelect -> OptionalSelect(
+            name = name,
+            setting = Setting.OptionalSelectSetting(setting = setting.select, value = setting.value),
+            onChange = { setSetting(settingId, it.toValue()) },
+        )
+
+        is Setting.ModifiableSelectSetting -> ModifiableSelect(
+            name = name,
+            setting = setting,
+            onChange = { setSetting(settingId, it) },
+        )
+
+        is Setting.MultiSelectSetting -> MultiSelect(
+            name = name,
+            setting = setting,
+            onChange = { setSetting(settingId, it) },
+        )
+
+        is Setting.HueColorPicker -> HueColorPicker(
+            name = name,
+            hue = setting.hue,
+            onChange = { setSetting(settingId, it.toValue()) },
+        )
+
+        is Setting.ColorPicker -> ColorSwatches(
+            listOf(ColorSlot(settingId, name, Color(setting.red, setting.green, setting.blue))),
+        ) { ids, hex -> setSettings(ids.map { it to hex.toValue() }) }
+
+        is Setting.MultiSelectWithRemoveSetting -> MultiSelectWithRemove(
+            name = name,
+            setting = setting,
+            onChange = { setSetting(settingId, it) },
+        )
+
+        is Setting.ImportStringSetting -> ImportString(
+            name = name,
+            confirmationMessage = setting.confirmationMessage,
+            onImport = { setSetting(settingId, it.toValue()) },
+        )
+
+        is Setting.Action -> Action(
+            name = name,
+            onExecute = { setSetting(settingId, true.toValue()) },
+        )
+
+        is Setting.TimeOfDay -> TimeOfDay(
+            name = name,
+            time = setting.getLocalTime(),
+            onChange = { setSetting(settingId, (it.hour * 60 + it.minute).toValue()) },
+        )
     }
 }
 
@@ -247,6 +303,8 @@ private fun I32Range(name: String, range: Range<Int>, value: Int, onChange: (Int
         Slider(
             modifier = Modifier.testTag("$name slider"),
             value = displayedValue.toFloat(),
+            // Ranges such as brightness have too many steps to draw a mark for each
+            colors = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
             steps = (range.end - range.start) / range.step - 1,
             valueRange = range.start.toFloat()..range.end.toFloat(),
             onValueChange = { setDisplayedValue(it.roundToInt()) },
@@ -390,57 +448,6 @@ private fun HueColorPicker(name: String, hue: Float, onChange: (Float) -> Unit) 
             value = displayedHue,
             valueRange = 0f..360f,
             onValueChange = { setDisplayedHue(it) },
-        )
-    }
-}
-
-/** Hue, saturation and brightness sliders with a preview. Calls onChange with "#rrggbb". */
-@Composable
-private fun RgbColorPicker(name: String, color: Color, onChange: (String) -> Unit) {
-    val hsv = FloatArray(3)
-    android.graphics.Color.colorToHSV(color.toArgb(), hsv)
-    val (displayedHsv, setDisplayedHsv) = throttledState(
-        value = hsv.toList(),
-        duration = 250,
-        onValueChange = {
-            val argb = android.graphics.Color.HSVToColor(it.toFloatArray())
-            onChange("#%06x".format(argb and 0xffffff))
-        },
-    )
-    val displayedColor = Color(android.graphics.Color.HSVToColor(displayedHsv.toFloatArray()))
-    Column {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(text = name)
-            Spacer(
-                Modifier
-                    .background(displayedColor, CircleShape)
-                    .size(24.dp),
-            )
-        }
-        Text(stringResource(R.string.hue))
-        Slider(
-            modifier = Modifier.testTag("$name hue slider"),
-            value = displayedHsv[0],
-            valueRange = 0f..360f,
-            onValueChange = { setDisplayedHsv(listOf(it, displayedHsv[1], displayedHsv[2])) },
-        )
-        Text(stringResource(R.string.saturation))
-        Slider(
-            modifier = Modifier.testTag("$name saturation slider"),
-            value = displayedHsv[1],
-            valueRange = 0f..1f,
-            onValueChange = { setDisplayedHsv(listOf(displayedHsv[0], it, displayedHsv[2])) },
-        )
-        Text(stringResource(R.string.brightness))
-        Slider(
-            modifier = Modifier.testTag("$name brightness slider"),
-            value = displayedHsv[2],
-            valueRange = 0f..1f,
-            onValueChange = { setDisplayedHsv(listOf(displayedHsv[0], displayedHsv[1], it)) },
         )
     }
 }

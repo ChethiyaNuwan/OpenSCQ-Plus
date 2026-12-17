@@ -83,7 +83,11 @@ object SoundcoreEqualizerScreen : CategoryOverride {
     }
 
     @Composable
-    override fun Screen(settings: List<Pair<String, Setting>>, setSettings: (List<Pair<String, Value>>) -> Unit) {
+    override fun Screen(
+        settings: List<Pair<String, Setting>>,
+        setSettings: (List<Pair<String, Value>>) -> Unit,
+        importExport: (@Composable () -> Unit)?,
+    ) {
         val presetEqualizerProfile =
             settings.find {
                 it.first == SETTING_ID_PRESET_EQUALIZER_PROFILE
@@ -139,6 +143,13 @@ object SoundcoreEqualizerScreen : CategoryOverride {
                         }
                     },
                 )
+                if (importExport != null) {
+                    Tab(
+                        selected = selectedTabIndex == 2,
+                        onClick = { selectedTabIndex = 2 },
+                        text = { Text(stringResource(R.string.import_export)) },
+                    )
+                }
             }
 
             val presetLazyListState = rememberLazyListState(
@@ -159,6 +170,8 @@ object SoundcoreEqualizerScreen : CategoryOverride {
                         setSettings(listOf(SETTING_ID_PRESET_EQUALIZER_PROFILE to selectedOption.toValue()))
                     },
                 )
+            } else if (selectedTabIndex == 2 && importExport != null) {
+                Box(Modifier.padding(16.dp)) { importExport() }
             } else {
                 Custom(
                     scrollState = customScrollState,

@@ -14,6 +14,8 @@ import androidx.lifecycle.viewModelScope
 import com.oppzippy.openscq30.MainActivity
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.features.soundcoredevice.connectionBackends
+import com.oppzippy.openscq30.lib.bindings.deviceModels
+import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Exception
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
 import com.oppzippy.openscq30.lib.wrapper.ConnectionDescriptor
@@ -26,6 +28,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+
+data class DetectedDevice(val model: String, val descriptor: ConnectionDescriptor)
 
 @HiltViewModel
 class DeviceSelectionViewModel @Inject constructor(
@@ -154,6 +158,23 @@ class DeviceSelectionViewModel @Inject constructor(
 
     fun refreshPairedDevices() {
         viewModelScope.launch { _pairedDevices.value = session.pairedDevices() }
+    }
+
+    /** Paired Bluetooth devices that were recognized by name and have not been added yet */
+    suspend fun detectDevices(): List<DetectedDevice> {
+        val modelNames = deviceModels().associateWith { translateDeviceModel(it) }
+        val added = session.pairedDevices().map { it.macAddress.lowercase() }.toSet()
+        return try {
+            // Every model lists the same paired devices, so any model can be used to get them
+            listDevices(modelNames.keys.first(), isDemoMode = false)
+                .filter { it.macAddress.lowercase() !in added }
+                .mapNotNull { descriptor ->
+                    detectModel(descriptor.name, modelNames)?.let { DetectedDevice(it, descriptor) }
+                }
+        } catch (ex: OpenScq30Exception) {
+            Log.w(TAG, "error detecting devices", ex)
+            emptyList()
+        }
     }
 
     suspend fun listDevices(model: String, isDemoMode: Boolean): List<ConnectionDescriptor> = if (isDemoMode) {

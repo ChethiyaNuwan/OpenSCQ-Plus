@@ -1,5 +1,9 @@
 package com.oppzippy.openscq30.ui
 
+import com.oppzippy.openscq30.ui.utils.backExitTransition
+import com.oppzippy.openscq30.ui.utils.backEnterTransition
+import com.oppzippy.openscq30.ui.theme.LightSystemBarIcons
+import com.oppzippy.openscq30.ui.theme.StageTheme
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -25,16 +29,13 @@ import com.oppzippy.openscq30.features.preferences.prefersDynamicColor
 import com.oppzippy.openscq30.features.soundcoredevice.service.ConnectionStatus
 import com.oppzippy.openscq30.ui.deviceselection.DeviceSelectionScreen
 import com.oppzippy.openscq30.ui.devicesettings.DeviceSettingsScreen
-import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
 import com.oppzippy.openscq30.ui.utils.Loading
 
 @Composable
 fun OpenSCQ30Root(viewModel: OpenSCQ30RootViewModel = hiltViewModel()) {
     viewModel.toastHandler.Show()
-    OpenSCQ30Theme(
-        darkTheme = prefersDarkTheme(),
-        dynamicColor = prefersDynamicColor(),
-    ) {
+    LightSystemBarIcons()
+    StageTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,
@@ -51,18 +52,21 @@ fun OpenSCQ30Root(viewModel: OpenSCQ30RootViewModel = hiltViewModel()) {
 
                 val isConnected =
                     connectionStatus is ConnectionStatus.Connected || connectionStatus is ConnectionStatus.Connecting
-                BackHandler(enabled = isConnected) {
-                    viewModel.stopDeviceService()
+                val isListShown by viewModel.isListShown.collectAsState()
+                val connectedDevice by viewModel.connectedDevice.collectAsState(null)
+                BackHandler(enabled = isConnected && !isListShown) {
+                    viewModel.isListShown.value = true
                 }
                 AnimatedContent(
-                    targetState = isConnected,
+                    targetState = isConnected && !isListShown,
                     transitionSpec = {
-                        val widthDivisor = if (targetState) 2 else -2
-                        slideInHorizontally { width -> width / widthDivisor } + fadeIn() togetherWith
-                            slideOutHorizontally { width -> width / -widthDivisor } + fadeOut() using
-                            SizeTransform(
-                                clip = false,
-                            )
+                        if (targetState) {
+                            slideInHorizontally { width -> width / 2 } + fadeIn() togetherWith
+                                slideOutHorizontally { width -> -width / 2 } + fadeOut() using
+                                SizeTransform(clip = false)
+                        } else {
+                            backEnterTransition() togetherWith backExitTransition() using SizeTransform(clip = false)
+                        }
                     },
                     label = "Selection to Settings animation",
                 ) { animationIsConnected ->
@@ -71,7 +75,7 @@ fun OpenSCQ30Root(viewModel: OpenSCQ30RootViewModel = hiltViewModel()) {
                         if (deviceSettings != null) {
                             DeviceSettingsScreen(
                                 connectionStatus = connectionStatus,
-                                onBack = { viewModel.stopDeviceService() },
+                                onBack = { viewModel.isListShown.value = true },
                                 setSettingValues = { deviceSettings.setSettingValues(it) },
                                 allSettingsFlow = deviceSettings.allSettingsFlow,
                                 categoryIdsFlow = deviceSettings.categoryIdsFlow,
@@ -101,6 +105,9 @@ fun OpenSCQ30Root(viewModel: OpenSCQ30RootViewModel = hiltViewModel()) {
                     } else {
                         DeviceSelectionScreen(
                             onDeviceSelected = { viewModel.selectDevice(it.macAddress) },
+                            connectedDevice = connectedDevice,
+                            onDisconnect = { viewModel.stopDeviceService() },
+                            onPowerOff = { viewModel.powerOff() },
                         )
                     }
                 }

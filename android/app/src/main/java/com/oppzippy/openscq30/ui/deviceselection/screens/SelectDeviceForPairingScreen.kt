@@ -70,7 +70,7 @@ fun SelectDeviceForPairingScreen(
                         AddDeviceCard(
                             modifier = Modifier.clickable { onDescriptorSelected(descriptor) },
                             name = descriptor.name,
-                            macAddress = descriptor.macAddress,
+                            model = model,
                         )
                     }
                 } else {

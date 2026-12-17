@@ -30,11 +30,18 @@ import androidx.compose.ui.unit.dp
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.lib.bindings.deviceModels
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
+import com.oppzippy.openscq30.ui.deviceselection.DetectedDevice
+import com.oppzippy.openscq30.ui.deviceselection.components.AddDeviceCard
 import com.oppzippy.openscq30.ui.deviceselection.components.AddDeviceModelCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SelectModelForPairingScreen(onModelSelected: (String) -> Unit, onBackClick: () -> Unit) {
+fun SelectModelForPairingScreen(
+    onModelSelected: (String) -> Unit,
+    onBackClick: () -> Unit,
+    detected: List<DetectedDevice> = emptyList(),
+    onDetectedSelected: (DetectedDevice) -> Unit = {},
+) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -89,6 +96,17 @@ fun SelectModelForPairingScreen(onModelSelected: (String) -> Unit, onBackClick: 
                         .filter { (model, name) ->
                             model.contains(searchQuery, true) || name.contains(searchQuery, true)
                         }
+                    if (detected.isNotEmpty() && searchQuery.isEmpty()) {
+                        item { Text(stringResource(R.string.found_on_this_phone)) }
+                        items(detected) { device ->
+                            AddDeviceCard(
+                                modifier = Modifier.clickable { onDetectedSelected(device) },
+                                name = translateDeviceModel(device.model),
+                                model = device.model,
+                            )
+                        }
+                        item { Text(stringResource(R.string.all_models)) }
+                    }
                     if (filteredDeviceModels.isNotEmpty()) {
                         items(filteredDeviceModels) { (model, name) ->
                             AddDeviceModelCard(

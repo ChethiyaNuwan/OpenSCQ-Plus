@@ -1,6 +1,5 @@
 package com.oppzippy.openscq30.ui.settings
 
-import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,22 +18,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
-import com.oppzippy.openscq30.ui.theme.ThemeType
 import com.oppzippy.openscq30.ui.utils.LabeledSwitch
-import com.oppzippy.openscq30.ui.utils.Select
 
 @Composable
 fun Settings(viewModel: SettingsViewModel = hiltViewModel()) {
     val autoConnect by viewModel.autoConnect.collectAsState()
-    val theme by viewModel.theme.collectAsState()
-    val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsState()
     Settings(
         autoConnect = autoConnect,
         onAutoConnectChange = { viewModel.setAutoConnect(it) },
-        theme = theme,
-        onThemeChange = { viewModel.setTheme(it) },
-        dynamicColorEnabled = dynamicColorEnabled,
-        onDynamicColorChange = { viewModel.setDynamicColor(it) },
         onCopyLogs = { viewModel.copyLogs() },
         onCopyLogsUnfiltered = { viewModel.copyLogsUnfiltered() },
     )
@@ -44,10 +35,6 @@ fun Settings(viewModel: SettingsViewModel = hiltViewModel()) {
 private fun Settings(
     autoConnect: Boolean,
     onAutoConnectChange: (Boolean) -> Unit,
-    theme: ThemeType?,
-    onThemeChange: (ThemeType?) -> Unit,
-    dynamicColorEnabled: Boolean,
-    onDynamicColorChange: (Boolean) -> Unit,
     onCopyLogs: () -> Unit,
     onCopyLogsUnfiltered: () -> Unit,
 ) {
@@ -62,27 +49,6 @@ private fun Settings(
             isChecked = autoConnect,
             onCheckedChange = { onAutoConnectChange(it) },
         )
-
-        val themes = listOf(
-            null to stringResource(R.string.system_theme),
-            ThemeType.Light to stringResource(R.string.light),
-            ThemeType.Dark to stringResource(R.string.dark),
-        )
-        Select(
-            name = stringResource(R.string.theme),
-            options = themes.map { (_, themeName) -> themeName },
-            onSelect = { onThemeChange(themes[it].first) },
-            selectedIndex = themes.indexOfFirst { it.first == theme },
-        )
-
-        // Android 12+ is required for Material You dynamic color. The setting will have no effect otherwise.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            LabeledSwitch(
-                label = stringResource(R.string.dynamic_color),
-                isChecked = dynamicColorEnabled,
-                onCheckedChange = { onDynamicColorChange(it) },
-            )
-        }
 
         Button(
             modifier = Modifier.fillMaxWidth(),
@@ -104,10 +70,6 @@ private fun PreviewSettings() {
         Settings(
             autoConnect = false,
             onAutoConnectChange = {},
-            theme = null,
-            onThemeChange = {},
-            dynamicColorEnabled = true,
-            onDynamicColorChange = {},
             onCopyLogsUnfiltered = {},
             onCopyLogs = {},
         )

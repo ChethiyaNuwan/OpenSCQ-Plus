@@ -1,5 +1,13 @@
 package com.oppzippy.openscq30.ui
 
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import com.oppzippy.openscq30.ui.devicesettings.isCharging
+import com.oppzippy.openscq30.ui.devicesettings.dashboardBatterySettingIds
+import com.oppzippy.openscq30.ui.deviceselection.ConnectedDevice
 import android.app.Application
 import android.util.Log
 import android.widget.Toast
@@ -57,6 +65,34 @@ class OpenSCQ30RootViewModel @Inject constructor(
     var deviceSettingsManager = MutableStateFlow<DeviceSettingsManager?>(null)
         private set
 
+    /** Whether the device list is being shown while a device stays connected */
+    val isListShown = MutableStateFlow(false)
+
+    fun powerOff() {
+        deviceSettingsManager.value?.setSettingValues(listOf("powerOff" to true.toValue()))
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val connectedDevice: Flow<ConnectedDevice?> = combine(
+        deviceSettingsManager,
+        DeviceService.connectedMacAddress,
+    ) { manager, macAddress -> manager to macAddress }.flatMapLatest { (manager, macAddress) ->
+        if (manager == null || macAddress == null) {
+            flowOf(null)
+        } else {
+            manager.allSettingsFlow.map { settingList ->
+                val settings = settingList.toMap()
+                val batteryId = dashboardBatterySettingIds(settings.keys).firstOrNull()
+                ConnectedDevice(
+                    macAddress = macAddress,
+                    battery = (settings[batteryId] as? Setting.InformationSetting)?.translatedValue,
+                    charging = batteryId != null && isCharging(settings, batteryId),
+                    canPowerOff = settings["powerOff"] is Setting.Action,
+                )
+            }
+        }
+    }
+
     companion object {
         const val TAG = "OpenSCQ30RootViewModel"
     }
@@ -86,11 +122,29 @@ class OpenSCQ30RootViewModel @Inject constructor(
                 } else {
                     deviceSettingsManager.value = null
                 }
+                if (it is ConnectionStatus.Disconnected) {
+                    isListShown.value = false
+                }
             }
         }
     }
 
     fun selectDevice(macAddress: String) {
+        isListShown.value = false
+        val current = DeviceService.connectedMacAddress.value
+        if (current == null) {
+            connect(macAddress)
+        } else if (!current.equals(macAddress, ignoreCase = true)) {
+            // only one device can be connected at a time
+            stopDeviceService()
+            viewModelScope.launch {
+                DeviceService.isRunning.first { !it }
+                connect(macAddress)
+            }
+        }
+    }
+
+    private fun connect(macAddress: String) {
         val intent = intentFactory(application, DeviceService::class.java)
         intent.putExtra(DeviceService.INTENT_EXTRA_MAC_ADDRESS, macAddress)
         application.startForegroundService(intent)

@@ -12,5 +12,7 @@ interface CategoryOverride {
     fun shouldOverride(deviceModel: String, settings: List<Pair<String, Setting>>): Boolean
 
     @Composable
-    fun Screen(settings: List<Pair<String, Setting>>, setSettings: (List<Pair<String, Value>>) -> Unit)
+    fun Screen(settings: List<Pair<String, Setting>>, setSettings: (List<Pair<String, Value>>) -> Unit,
+        importExport: (@Composable () -> Unit)?,
+    )
 }
