@@ -24,7 +24,7 @@
     <string name="delete_confirm">确定要删除“%s”吗？</string>
     <string name="back">返回</string>
     <string name="info">信息</string>
-    <string name="source_code" tools:ignore="TypographyOther">&lt;p&gt;源代码和错误报告请访问 &lt;a href=https://github.com/Oppzippy/OpenSCQ30&gt;https://github.com/Oppzippy/OpenSCQ30&lt;/a&gt;。&lt;/p&gt; &lt;br&gt; &lt;p&gt;版权所有 (C) Kyle Scheuing&lt;/p&gt; &lt;br&gt; &lt;p&gt;本程序是自由软件：您可以根据自由软件基金会发布的 GNU 通用公共许可证（第 3 版或您选择的任何更高版本）的条款， 重新分发和/或修改它。&lt;/p&gt; &lt;br&gt; &lt;p&gt;本程序的发布是希望它能派上用场， 但不提供任何保证；甚至不提供适销性 或特定用途适用性的默示保证。详情请参阅 GNU 通用公共许可证。&lt;/p&gt; &lt;br&gt; &lt;p&gt;您应该已随本程序收到一份 GNU 通用公共许可证的副本。 如果没有，请参阅 &amp;lt;&lt;a href=https://www.gnu.org/licenses/&gt;https://www.gnu.org/licenses/&lt;/a&gt;&gt;。&lt;/p&gt;</string>
+    <string name="source_code" tools:ignore="TypographyOther">&lt;p&gt;源代码和错误报告请访问 &lt;a href=https://github.com/ChethiyaNuwan/OpenSCQ-Plus&gt;https://github.com/ChethiyaNuwan/OpenSCQ-Plus&lt;/a&gt;。&lt;/p&gt; &lt;br&gt; &lt;p&gt;版权所有 (C) Kyle Scheuing&lt;/p&gt; &lt;br&gt; &lt;p&gt;本程序是自由软件：您可以根据自由软件基金会发布的 GNU 通用公共许可证（第 3 版或您选择的任何更高版本）的条款， 重新分发和/或修改它。&lt;/p&gt; &lt;br&gt; &lt;p&gt;本程序的发布是希望它能派上用场， 但不提供任何保证；甚至不提供适销性 或特定用途适用性的默示保证。详情请参阅 GNU 通用公共许可证。&lt;/p&gt; &lt;br&gt; &lt;p&gt;您应该已随本程序收到一份 GNU 通用公共许可证的副本。 如果没有，请参阅 &amp;lt;&lt;a href=https://www.gnu.org/licenses/&gt;https://www.gnu.org/licenses/&lt;/a&gt;&gt;。&lt;/p&gt;</string>
     <string name="khz">%s kHz</string>
     <string name="replace">替换</string>
     <string name="connected_to">已连接到 %s</string>

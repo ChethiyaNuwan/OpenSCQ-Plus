@@ -49,7 +49,7 @@ android {
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
-        applicationId = "com.oppzippy.openscq30"
+        applicationId = "com.crescentric.openscqplus"
         minSdk = 26
         targetSdk = 37
         versionCode = 1029

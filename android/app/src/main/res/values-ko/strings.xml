@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">OpenSCQ30</string>
+    <string name="app_name">OpenSCQ+</string>
     <string name="equalizer">이퀄라이저</string>
     <string name="hz">%1$d Hz</string>
     <string name="loading">불러오는 중</string>
@@ -15,7 +15,7 @@
     <string name="back">뒤로</string>
     <string name="info">앱 정보</string>
     <string name="source_code">
-        &lt;p>소스 코드와 버그 신고는 &lt;a href="https://github.com/Oppzippy/OpenSCQ30">https://github.com/Oppzippy/OpenSCQ30&lt;/a>에서 확인할 수 있습니다.&lt;/p>
+        &lt;p>소스 코드와 버그 신고는 &lt;a href="https://github.com/ChethiyaNuwan/OpenSCQ-Plus">https://github.com/ChethiyaNuwan/OpenSCQ-Plus&lt;/a>에서 확인할 수 있습니다.&lt;/p>
         &lt;br>
 
         &lt;p>Copyright (C) Kyle Scheuing&lt;/p>

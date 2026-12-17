@@ -15,7 +15,7 @@
     <string name="delete">刪除</string>
     <string name="back">返回</string>
     <string name="info">資訊</string>
-    <string name="source_code" tools:ignore="TypographyOther">&lt;p&gt;原始碼與問題回報：&lt;a href=https://github.com/Oppzippy/OpenSCQ30&gt;https://github.com/Oppzippy/OpenSCQ30&lt;/a&gt;&lt;/p&gt; &lt;br&gt; &lt;p&gt;Copyright (C) Kyle Scheuing&lt;/p&gt; &lt;br&gt; &lt;p&gt;本程式為自由軟體：您可以依據自由軟體基金會發布的 GNU 通用公共授權條款第 3 版，或（依您的選擇）任何更新的版本，重新散布及／或修改本程式。&lt;/p&gt; &lt;br&gt; &lt;p&gt;發布本程式是希望它能有所助益，但不提供任何擔保；亦不包含適售性或特定目的適用性的默示擔保。詳情請參閱 GNU 通用公共授權條款。&lt;/p&gt; &lt;br&gt; &lt;p&gt;您應該已隨本程式收到一份 GNU 通用公共授權條款的副本。若沒有，請參閱 &amp;lt;&lt;a href=https://www.gnu.org/licenses/&gt;https://www.gnu.org/licenses/&lt;/a&gt;&gt;。&lt;/p&gt;</string>
+    <string name="source_code" tools:ignore="TypographyOther">&lt;p&gt;原始碼與問題回報：&lt;a href=https://github.com/ChethiyaNuwan/OpenSCQ-Plus&gt;https://github.com/ChethiyaNuwan/OpenSCQ-Plus&lt;/a&gt;&lt;/p&gt; &lt;br&gt; &lt;p&gt;Copyright (C) Kyle Scheuing&lt;/p&gt; &lt;br&gt; &lt;p&gt;本程式為自由軟體：您可以依據自由軟體基金會發布的 GNU 通用公共授權條款第 3 版，或（依您的選擇）任何更新的版本，重新散布及／或修改本程式。&lt;/p&gt; &lt;br&gt; &lt;p&gt;發布本程式是希望它能有所助益，但不提供任何擔保；亦不包含適售性或特定目的適用性的默示擔保。詳情請參閱 GNU 通用公共授權條款。&lt;/p&gt; &lt;br&gt; &lt;p&gt;您應該已隨本程式收到一份 GNU 通用公共授權條款的副本。若沒有，請參閱 &amp;lt;&lt;a href=https://www.gnu.org/licenses/&gt;https://www.gnu.org/licenses/&lt;/a&gt;&gt;。&lt;/p&gt;</string>
     <string name="khz">%s kHz</string>
     <string name="replace">取代</string>
     <string name="connected_to">已連線至 %s</string>
