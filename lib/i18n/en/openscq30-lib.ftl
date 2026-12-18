@@ -240,6 +240,7 @@ firmest = Firmest
 
 dual-connections = Dual Connections
 dual-connections-devices = Dual Connections Devices
+dual-connections-playing-device = Playing Device
 
 fixed = Fixed
 head-tracking = Head Tracking

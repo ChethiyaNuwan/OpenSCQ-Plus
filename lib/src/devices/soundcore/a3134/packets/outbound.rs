@@ -25,6 +25,10 @@ pub fn request_button_light() -> packet::Outbound {
     packet::Outbound::new(super::inbound::ButtonLightPacket::COMMAND, Vec::new())
 }
 
+pub fn request_playing_device() -> packet::Outbound {
+    packet::Outbound::new(super::inbound::PlayingDevicePacket::COMMAND, Vec::new())
+}
+
 pub fn set_button_light(button_light: ButtonLight) -> packet::Outbound {
     packet::Outbound::new(Command([0x10, 0x92]), vec![button_light.brightness()])
 }

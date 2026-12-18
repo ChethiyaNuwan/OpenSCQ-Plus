@@ -3,8 +3,8 @@ use nom::{
     bytes::complete::take,
     combinator::{map, opt},
     error::{ContextError, ParseError, context},
+    multi::count,
     number::complete::le_u8,
-    sequence::preceded,
 };
 
 use crate::devices::soundcore::{
@@ -12,12 +12,12 @@ use crate::devices::soundcore::{
         state::A3134State,
         structures::{
             self, A3134EqualizerConfiguration, A3134FirmwareVersion, Auracast, BassUp, ButtonLight,
-            EqualizerBandTuning, Lights, Volume,
+            EqualizerBandTuning, Lights, PlayingDevice, Volume,
         },
     },
     common::{
         macros::state_update_packet_module,
-        packet::{self, Command, inbound::FromPacketBody, outbound::ToPacket},
+        packet::{self, Command, inbound::FromPacketBody, outbound::ToPacket, parsing::take_bool},
         structures::{AutoPowerOff, SerialNumber, SingleBattery, VoicePrompt},
     },
 };
@@ -34,6 +34,7 @@ pub struct A3134StateUpdatePacket {
     pub equalizer_configuration: A3134EqualizerConfiguration,
     pub equalizer_band_tuning: EqualizerBandTuning,
     pub lights: Lights,
+    pub dual_connections_enabled: bool,
     pub auracast: Auracast,
 }
 
@@ -60,7 +61,7 @@ impl FromPacketBody for A3134StateUpdatePacket {
                     take(4usize), // unknown
                     Lights::take,
                     // Followed by 2 more bytes on firmware 03.12
-                    opt(preceded(take(1usize), Auracast::take)),
+                    opt((take_bool, Auracast::take)),
                 ),
                 |(
                     volume,
@@ -75,19 +76,24 @@ impl FromPacketBody for A3134StateUpdatePacket {
                     (equalizer_configuration, equalizer_band_tuning),
                     _unknown3,
                     lights,
-                    auracast,
-                )| Self {
-                    volume,
-                    battery,
-                    voice_prompt,
-                    auto_power_off,
-                    firmware_version,
-                    serial_number,
-                    bass_up,
-                    equalizer_configuration,
-                    equalizer_band_tuning,
-                    lights,
-                    auracast: auracast.unwrap_or_default(),
+                    dual_connections_and_auracast,
+                )| {
+                    let (dual_connections_enabled, auracast) =
+                        dual_connections_and_auracast.unwrap_or_default();
+                    Self {
+                        volume,
+                        battery,
+                        voice_prompt,
+                        auto_power_off,
+                        firmware_version,
+                        serial_number,
+                        bass_up,
+                        equalizer_configuration,
+                        equalizer_band_tuning,
+                        lights,
+                        dual_connections_enabled,
+                        auracast,
+                    }
                 },
             ),
         )
@@ -120,7 +126,7 @@ impl ToPacket for A3134StateUpdatePacket {
             ))
             .chain([0, 0, 0, 86]) // unknown
             .chain(self.lights.bytes())
-            .chain([0]) // unknown
+            .chain([self.dual_connections_enabled.into()])
             .chain(self.auracast.bytes())
             .chain([0, 0]) // unknown
             .collect()
@@ -159,5 +165,50 @@ impl ToPacket for ButtonLightPacket {
 
     fn body(&self) -> Vec<u8> {
         vec![self.0.brightness()]
+    }
+}
+
+/// Sent when a device starts or stops playing, and when asked for
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PlayingDevicePacket(pub PlayingDevice);
+
+impl PlayingDevicePacket {
+    pub const COMMAND: Command = Command([0x0b, 0x02]);
+}
+
+impl FromPacketBody for PlayingDevicePacket {
+    type DirectionMarker = packet::InboundMarker;
+
+    fn take<'a, E: ParseError<&'a [u8]> + ContextError<&'a [u8]>>(
+        input: &'a [u8],
+    ) -> IResult<&'a [u8], Self, E> {
+        context("a3134 playing device packet", |input| {
+            let (input, is_playing) = take_bool(input)?;
+            // the address is left out while nothing is playing
+            if !is_playing {
+                return Ok((input, Self::default()));
+            }
+            map(count(le_u8, 6), |address| {
+                let address = <[u8; 6]>::try_from(address).expect("exactly 6 were taken");
+                Self(PlayingDevice(Some(address.into())))
+            })
+            .parse_complete(input)
+        })
+        .parse_complete(input)
+    }
+}
+
+impl ToPacket for PlayingDevicePacket {
+    type DirectionMarker = packet::InboundMarker;
+
+    fn command(&self) -> Command {
+        Self::COMMAND
+    }
+
+    fn body(&self) -> Vec<u8> {
+        match self.0.0 {
+            Some(mac_address) => [1].into_iter().chain(mac_address.into_array()).collect(),
+            None => vec![0],
+        }
     }
 }

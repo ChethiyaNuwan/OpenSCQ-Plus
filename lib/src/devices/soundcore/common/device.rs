@@ -991,6 +991,8 @@ pub mod test_utils {
 
             let mut sent_packets = Vec::new();
             select! {
+                 // a command sent without waiting for a response can arrive as the call finishes
+                 biased;
                  _ = self.gather_sent_packets(&mut sent_packets) => (),
                  _ = join_handle => (),
             };

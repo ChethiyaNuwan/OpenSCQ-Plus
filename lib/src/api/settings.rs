@@ -157,6 +157,7 @@ pub enum SettingId {
     Ldac,
     DualConnections,
     DualConnectionsDevices,
+    DualConnectionsPlayingDevice,
     Atmospheric,
     RemoteCamera,
     FindDevice,

@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use macaddr::MacAddr6;
 use uuid::uuid;
 
 use crate::{
@@ -7,18 +8,20 @@ use crate::{
     devices::soundcore::{
         a3134::{
             packets::{
-                inbound::{A3134StateUpdatePacket, ButtonLightPacket},
-                outbound::request_button_light,
+                inbound::{A3134StateUpdatePacket, ButtonLightPacket, PlayingDevicePacket},
+                outbound::{request_button_light, request_playing_device},
             },
             state::A3134State,
+            structures::PlayingDevice,
         },
         common::{
+            self,
             device::SoundcoreDeviceConfig,
             macros::soundcore_device,
             modules::auto_power_off::AutoPowerOffDuration,
             packet::{
                 self,
-                inbound::TryToPacket,
+                inbound::{DualConnectionsDevicePacket, TryToPacket},
                 outbound::{RequestState, ToPacket},
             },
         },
@@ -43,7 +46,21 @@ soundcore_device!(
             .await
             .ok()
             .and_then(|packet| packet.try_to_packet().ok());
-        Ok(A3134State::new(state_update_packet, button_light))
+        // Not only when they are enabled: the speaker sends the list after they are turned off too
+        let dual_connections_devices =
+            common::modules::dual_connections::take_dual_connection_devices(&packet_io).await?;
+        let playing_device: PlayingDevicePacket = packet_io
+            .send_with_response(&request_playing_device())
+            .await
+            .ok()
+            .and_then(|packet| packet.try_to_packet().ok())
+            .unwrap_or_default();
+        Ok(A3134State::new(
+            state_update_packet,
+            button_light,
+            dual_connections_devices,
+            playing_device,
+        ))
     },
     async |builder| {
         builder.module_collection().add_state_update();
@@ -62,6 +79,8 @@ soundcore_device!(
             .add_a3134_play_pause(packet_io.clone());
         builder.module_collection().add_a3134_power_off(packet_io);
         builder.a3134_auracast();
+        builder.dual_connections();
+        builder.module_collection().add_a3134_playing_device();
         builder.voice_prompt();
         builder.auto_power_off(AutoPowerOffDuration::five_ten_twenty_sixty());
         builder.single_battery(5);
@@ -73,7 +92,20 @@ soundcore_device!(
         HashMap::from([
             (
                 RequestState::COMMAND,
-                A3134StateUpdatePacket::default().to_packet(),
+                A3134StateUpdatePacket {
+                    dual_connections_enabled: true,
+                    ..Default::default()
+                }
+                .to_packet(),
+            ),
+            (
+                DualConnectionsDevicePacket::COMMAND,
+                DualConnectionsDevicePacket::demo().to_packet(),
+            ),
+            (
+                PlayingDevicePacket::COMMAND,
+                // the first device of the demo list
+                PlayingDevicePacket(PlayingDevice(Some(MacAddr6::nil()))).to_packet(),
             ),
             (
                 ButtonLightPacket::COMMAND,
@@ -103,7 +135,7 @@ mod tests {
         devices::soundcore::common::{
             device::test_utils::TestSoundcoreDevice, packet::inbound::FromPacketBody,
         },
-        settings::{Setting, SettingId, Value},
+        settings::{MultiSelectWithRemoveCommand, Setting, SettingId, Value},
     };
 
     use super::*;
@@ -150,6 +182,10 @@ mod tests {
                 (
                     ButtonLightPacket::COMMAND,
                     packet::Inbound::new(ButtonLightPacket::COMMAND, vec![100]),
+                ),
+                (
+                    PlayingDevicePacket::COMMAND,
+                    PlayingDevicePacket::default().to_packet(),
                 ),
             ]),
             CONFIG,
@@ -246,6 +282,156 @@ mod tests {
             (SettingId::PlayPause, true.into(), [0x01, 0x91], vec![0]),
             (SettingId::PowerOff, true.into(), [0x01, 0x89], vec![]),
         ] {
+            device
+                .assert_set_settings_response(
+                    vec![(setting_id, value)],
+                    vec![packet::Outbound::new(packet::Command(command), body)],
+                )
+                .await;
+        }
+    }
+
+    /// Laid out as captured on firmware 9.4.3, names and addresses replaced
+    fn dual_connections_body() -> Vec<u8> {
+        [
+            (1, [1, 2, 3, 4, 5, 6], "Phone"),
+            (0, [1, 2, 3, 4, 5, 7], "Computer"),
+        ]
+        .into_iter()
+        .fold(vec![1, 1], |mut body, (is_connected, address, name)| {
+            body.extend([40, is_connected]);
+            body.extend(address);
+            body.extend(name.as_bytes());
+            body.resize(body.len() + 32 - name.len(), 0);
+            body
+        })
+    }
+
+    async fn test_device_with_dual_connections(body: Vec<u8>) -> TestSoundcoreDevice {
+        test_device_with_dual_connections_and_playing_device(body, PlayingDevice::default()).await
+    }
+
+    async fn test_device_with_dual_connections_and_playing_device(
+        body: Vec<u8>,
+        playing_device: PlayingDevice,
+    ) -> TestSoundcoreDevice {
+        TestSoundcoreDevice::new(
+            super::device_registry,
+            DeviceModel::SoundcoreA3134,
+            HashMap::from([
+                (
+                    packet::inbound::STATE_COMMAND,
+                    packet::Inbound::new(packet::inbound::STATE_COMMAND, body),
+                ),
+                (
+                    ButtonLightPacket::COMMAND,
+                    packet::Inbound::new(ButtonLightPacket::COMMAND, vec![100]),
+                ),
+                (
+                    PlayingDevicePacket::COMMAND,
+                    PlayingDevicePacket(playing_device).to_packet(),
+                ),
+                (
+                    DualConnectionsDevicePacket::COMMAND,
+                    packet::Inbound::new(
+                        DualConnectionsDevicePacket::COMMAND,
+                        dual_connections_body(),
+                    ),
+                ),
+            ]),
+            CONFIG,
+        )
+        .await
+    }
+
+    #[test]
+    fn playing_device_packets_are_parsed() {
+        let address = [1, 2, 3, 4, 5, 6];
+        for (body, expected) in [
+            (vec![1, 1, 2, 3, 4, 5, 6], Some(address.into())),
+            (vec![0], None),
+            // seen once while dual connections were being turned off
+            (vec![100], None),
+        ] {
+            let (_, packet) = PlayingDevicePacket::take::<VerboseError<_>>(&body).unwrap();
+            assert_eq!(packet, PlayingDevicePacket(PlayingDevice(expected)));
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn playing_device_is_named_while_it_is_connected() {
+        for (last_byte, expected) in [(6, Some("Phone")), (7, None), (8, None)] {
+            let playing = PlayingDevice(Some(MacAddr6::new(1, 2, 3, 4, 5, last_byte)));
+            let device = test_device_with_dual_connections_and_playing_device(
+                state_update_body_firmware_9(),
+                playing,
+            )
+            .await;
+            let name = match device
+                .inner()
+                .setting(&SettingId::DualConnectionsPlayingDevice)
+            {
+                Some(Setting::Information {
+                    translated_value, ..
+                }) => Some(translated_value),
+                None => None,
+                other => panic!("expected information, got {other:?}"),
+            };
+            assert_eq!(name.as_deref(), expected);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn dual_connections_are_read_while_on_and_off() {
+        for is_enabled in [true, false] {
+            let mut body = state_update_body_firmware_9();
+            body[150] = is_enabled.into();
+            let device = test_device_with_dual_connections(body).await;
+            device.assert_setting_values([
+                (SettingId::DualConnections, is_enabled.into()),
+                (
+                    SettingId::DualConnectionsDevices,
+                    Value::StringVec(vec!["01:02:03:04:05:06".into()]),
+                ),
+                (SettingId::Auracast, false.into()),
+            ]);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn dual_connections_send_same_commands_as_official_app() {
+        let phone = || Cow::from("01:02:03:04:05:06");
+        let computer = || Cow::from("01:02:03:04:05:07");
+        for (setting_id, value, command, body) in [
+            (
+                SettingId::DualConnections,
+                false.into(),
+                [0x0b, 0x84],
+                vec![0],
+            ),
+            (
+                SettingId::DualConnectionsDevices,
+                Value::StringVec(vec![phone(), computer()]),
+                [0x0b, 0x82],
+                vec![1, 2, 3, 4, 5, 7],
+            ),
+            (
+                SettingId::DualConnectionsDevices,
+                Value::StringVec(Vec::new()),
+                [0x0b, 0x81],
+                vec![1, 2, 3, 4, 5, 6],
+            ),
+            (
+                SettingId::DualConnectionsDevices,
+                Value::MultiSelectWithRemoveCommand(MultiSelectWithRemoveCommand::Remove(
+                    computer(),
+                )),
+                [0x0b, 0x83],
+                vec![1, 2, 3, 4, 5, 7],
+            ),
+        ] {
+            let mut device =
+                test_device_with_dual_connections(state_update_body_firmware_9()).await;
             device
                 .assert_set_settings_response(
                     vec![(setting_id, value)],
