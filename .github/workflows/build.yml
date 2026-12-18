@@ -172,13 +172,16 @@ jobs:
       - name: Build app bundle
         run: just build-gui-bundle
 
-      - name: Add platform to file name, zip app bundle
+      - name: Add platform to file name, make disk image
         run: |
           mv build-output/openscq30 build-output/openscqplus-cli-macos-arm64
           rm build-output/openscq30-gui
-          cd build-output
-          zip -r openscqplus-gui-macos-arm64.app.zip "OpenSCQ+.app"
-          rm -rf "OpenSCQ+.app"
+          # the disk image holds the app next to a shortcut to drag it onto
+          mkdir "$RUNNER_TEMP/dmg"
+          mv "build-output/OpenSCQ+.app" "$RUNNER_TEMP/dmg/"
+          ln -s /Applications "$RUNNER_TEMP/dmg/Applications"
+          hdiutil create -volname "OpenSCQ+" -srcfolder "$RUNNER_TEMP/dmg" -format UDZO \
+            build-output/openscqplus-gui-macos-arm64.dmg
 
       - name: Attest artifacts
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
