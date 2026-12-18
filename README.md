@@ -1,45 +1,66 @@
+<div align="center">
+
+<img src="docs/images/logo.png" width="112" alt="">
+
 # OpenSCQ+
 
-Control your Soundcore speaker, earbuds or headphones without the official app: no account, no AI features, no analytics, and no internet permission on Android.
+**Control your Soundcore speaker, earbuds or headphones without the official app.**
+
+No account, no AI features, no analytics, and no internet permission on Android.
+
+[![Release](https://img.shields.io/github/v/release/ChethiyaNuwan/OpenSCQ-Plus?color=4F4BBF)](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest)
+[![Build](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/actions/workflows/build.yml/badge.svg)](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/actions/workflows/build.yml)
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-4F4BBF)](LICENSE.txt)
+
+<a href="https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-android-arm64-v8a.apk"><img src="docs/images/download-android.svg" width="220" alt="Download for Android"></a>
+<a href="https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-gui-installer-windows-x86_64.exe"><img src="docs/images/download-windows.svg" width="220" alt="Download for Windows"></a>
+<a href="https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-gui-macos-arm64.app.zip"><img src="docs/images/download-macos.svg" width="220" alt="Download for macOS"></a>
+<a href="https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-gui-linux-x86_64"><img src="docs/images/download-linux.svg" width="220" alt="Download for Linux"></a>
+
+[Older 32-bit Android](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-android-armeabi-v7a.apk) · [All files and command line builds](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases)
+
+<br>
+
+<img src="screenshots/android-devices.png" width="240" alt="Device list with battery and disconnect">
+<img src="screenshots/android-dashboard.png" width="240" alt="Equalizer and light effects">
+<img src="screenshots/android-colors.png" width="240" alt="Color picker">
+
+<br>
+
+<img src="screenshots/desktop-list.png" width="240" alt="Desktop device list with battery, power off and disconnect">
+<img src="screenshots/desktop-dash.png" width="240" alt="Desktop dashboard with play controls and volume">
+<img src="screenshots/desktop-colors.png" width="240" alt="Desktop light colors">
+
+<img src="screenshots/desktop-eq.png" width="366" alt="Desktop equalizer">
+
+</div>
 
 OpenSCQ+ is free software built on [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30) by Kyle Scheuing. It is not affiliated with, or endorsed by, Anker or Soundcore.
 
-## Download
-
-| Platform                           | Download                                                                                                                         |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Android 8.0 or newer (most phones) | [APK, arm64](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-android-arm64-v8a.apk)           |
-| Android, older 32-bit phones       | [APK, armeabi-v7a](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-android-armeabi-v7a.apk)   |
-| Windows 64-bit                     | [Installer](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-gui-installer-windows-x86_64.exe) |
-| macOS, Apple silicon               | [App (zip)](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-gui-macos-arm64.app.zip)          |
-| Linux x86_64                       | [Binary](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-gui-linux-x86_64)                    |
-
-All files, including command line builds, are on the [releases page](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases).
-
-The redesign described below is in the **Android app**. The desktop apps still use the OpenSCQ30 interface and are less tested.
-
-The macOS app is not notarized, so the first time, right click it and choose **Open**.
-
-## Screenshots
-
-| Devices                                                                                               | Dashboard                                                                                   | Light colors                                                              |
-| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| <img src="screenshots/android-devices.png" width="240" alt="Device list with battery and disconnect"> | <img src="screenshots/android-dashboard.png" width="240" alt="Equalizer and light effects"> | <img src="screenshots/android-colors.png" width="240" alt="Color picker"> |
+Android, Windows, macOS and Linux share the same screens. The home screen widget is Android only. The macOS app is not notarized, so the first time, right click it and choose **Open**.
 
 ## Features
 
 - A dashboard per device: volume, playback, sound modes, equalizer and lights in one place
+- Play, pause and skip for whatever is playing: press play twice for the next track, three times for the previous one
 - Equalizer with presets, custom profiles, import and export
-- Light effects, brightness and colors (hold an effect to change its colors)
-- Battery and charging status, disconnect and power off from the device list
-- A resizable home screen widget, from just the battery up to full controls
-- Finds which Soundcore model you are pairing from its Bluetooth name
+- Light effects, brightness and colors: hold an effect (or right-click on a computer) to change its colors, and pick several to change them together
+- Battery and charging status, power off, and disconnect from the device list
+- On macOS, a menu bar panel with battery, play controls, volume, Bass Up and the lights, which stays when the window is closed
+- On Windows, an icon next to the clock which opens a panel with the same controls, and stays when the window is closed
+- On Android, a resizable home screen widget, from just the battery up to full controls
+- On Android, finds which Soundcore model you are pairing from its Bluetooth name
 
 What is available depends on the device.
 
+For the play buttons, macOS asks you to allow OpenSCQ+ under **System Settings > Privacy & Security > Accessibility**, and Linux needs [playerctl](https://github.com/altdesktop/playerctl).
+
 ## Supported devices
 
-Most of the support below comes from OpenSCQ30. The redesign has been tested on real hardware with the Soundcore Boom 2 Plus.
+Most of the support below comes from OpenSCQ30. The Android app has been tested on real hardware with the Soundcore Boom 2 Plus.
+
+<details>
+<summary>Show all supported models</summary>
 
 | Model  | Name                         |
 | ------ | ---------------------------- |
@@ -85,6 +106,8 @@ Most of the support below comes from OpenSCQ30. The redesign has been tested on 
 | D1202C | Soundcore R60i NC            |
 | D1301  | Soundcore Sleep A30          |
 | D1402  | Soundcore Space 2            |
+
+</details>
 
 To ask for a device, see [docs/request-soundcore-device.md](docs/request-soundcore-device.md).
 
