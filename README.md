@@ -136,16 +136,11 @@ OpenSCQ+ talks to your device over Bluetooth and stores its settings on your pho
 
 `just test` runs the unit and integration tests.
 
-## Releasing
-
-1. Once, add the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Keep the keystore safe: updates must be signed with the same key.
-2. Set the version in `android/app/build.gradle.kts` (and raise `versionCode`), `gui/Cargo.toml`, `packaging/macos/Info.plist` and `packaging/windows/setup.iss`.
-3. Push a tag such as `v1.0.0`. The build workflow drafts a release with every file attached.
-4. Check the draft and publish it.
-
 ## Contributing
 
 Bug reports and pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see [SECURITY.md](SECURITY.md).
+
+How releases are made is in [docs/releasing.md](docs/releasing.md).
 
 ## License and credits
 
