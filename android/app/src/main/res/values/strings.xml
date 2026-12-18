@@ -147,4 +147,10 @@
     <string name="visible_settings">Visible Settings</string>
     <string name="appearance">Appearance</string>
     <string name="compact_layout">Compact Layout</string>
+    <string name="quick_presets_help">A quick preset saves settings you choose, to apply them all at once. Add one with the button below.</string>
+    <string name="quick_preset_changes_nothing">Changes nothing yet. Edit it to choose settings.</string>
+    <string name="featured_settings">Shown in the notification</string>
+    <string name="quick_preset_buttons">Preset buttons</string>
+    <string name="value_on">On</string>
+    <string name="value_off">Off</string>
 </resources>

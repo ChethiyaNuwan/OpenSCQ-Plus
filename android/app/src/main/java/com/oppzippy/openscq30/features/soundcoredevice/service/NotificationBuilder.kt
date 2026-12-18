@@ -9,7 +9,7 @@ import com.oppzippy.openscq30.MainActivity
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.bindings.translateSettingId
-import com.oppzippy.openscq30.lib.bindings.translateValue
+import com.oppzippy.openscq30.ui.utils.readableValue
 import dagger.hilt.android.scopes.ServiceScoped
 import javax.inject.Inject
 
@@ -29,6 +29,18 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
             null
         }
 
+        val summary = device?.let {
+            featuredSettingIds.filterNotNull()
+                .mapNotNull { device.setting(it)?.let { setting -> Pair(it, setting) } }
+                .joinToString(separator = "\n") { (settingId, setting) ->
+                    context.getString(
+                        R.string.setting_id_with_value,
+                        translateSettingId(settingId),
+                        readableValue(context, setting, setting.toValue()),
+                    )
+                }
+        }
+
         val builder = Notification.Builder(context, DeviceService.NOTIFICATION_CHANNEL_ID).setOngoing(true)
             .setOnlyAlertOnce(true).setSmallIcon(R.drawable.openscq30_logo_foreground).setContentTitle(
                 when (status) {
@@ -43,19 +55,9 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
 
                     ConnectionStatus.Disconnected -> context.getString(R.string.disconnected)
                 },
-            ).setContentText(
-                device?.let {
-                    featuredSettingIds.filterNotNull()
-                        .mapNotNull { device.setting(it)?.let { setting -> Pair(it, setting) } }
-                        .joinToString(separator = "\n") { (settingId, setting) ->
-                            context.getString(
-                                R.string.setting_id_with_value,
-                                translateSettingId(settingId),
-                                translateValue(setting, setting.toValue()),
-                            )
-                        }
-                },
-            ).setContentIntent(
+            ).setContentText(summary)
+            // without this only the first line can be seen
+            .setStyle(Notification.BigTextStyle().bigText(summary)).setContentIntent(
                 PendingIntent.getActivity(
                     context,
                     1,

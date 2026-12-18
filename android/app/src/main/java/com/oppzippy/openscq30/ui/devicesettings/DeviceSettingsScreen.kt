@@ -296,7 +296,8 @@ private fun DeviceSettingsNavigationScreen(
                     val quickPresets by quickPresetsFlow.collectAsState(emptyList())
                     val quickPresetSlots by quickPresetSlotsFlow.collectAsState(emptyList())
                     StatusNotificationScreen(
-                        settingIds = settings.map { it.first },
+                        model = connectionStatus.deviceManager.device.model(),
+                        settings = settings,
                         featuredSettingSlots = featuredSettingSlots,
                         onFeaturedSettingSlotChange = onFeaturedSettingSlotChange,
                         quickPresets = quickPresets.map { it.name },

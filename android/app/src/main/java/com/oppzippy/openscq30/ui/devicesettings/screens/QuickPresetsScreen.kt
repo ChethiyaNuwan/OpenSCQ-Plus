@@ -5,19 +5,24 @@ package com.oppzippy.openscq30.ui.devicesettings.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -30,20 +35,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.lib.bindings.translateSettingId
-import com.oppzippy.openscq30.lib.bindings.translateValue
 import com.oppzippy.openscq30.lib.wrapper.QuickPreset
 import com.oppzippy.openscq30.lib.wrapper.QuickPresetField
 import com.oppzippy.openscq30.lib.wrapper.Select
 import com.oppzippy.openscq30.lib.wrapper.Setting
 import com.oppzippy.openscq30.lib.wrapper.toValue
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
+import com.oppzippy.openscq30.ui.utils.readableValue
+
+/** Actions rather than settings, so there is nothing for a preset to keep */
+private val hiddenFields = setOf("playPause", "powerOff")
 
 @Composable
 fun QuickPresetsScreen(
@@ -98,27 +106,60 @@ private fun QuickPresetsList(
         )
     }
 
-    if (quickPresets.isNotEmpty()) {
-        LazyColumn(Modifier.fillMaxSize()) {
-            items(quickPresets) { preset ->
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(preset.name)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Button(onClick = { onActivate(preset.name) }) {
-                            Text(stringResource(R.string.activate))
-                        }
-                        Button(onClick = { onEdit(preset.name) }) { Text(stringResource(R.string.edit)) }
-                        Button(onClick = { deleteDialog = preset.name }) { Text(stringResource(R.string.delete)) }
-                    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        // leaves the last card clear of the button that floats over the list
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (quickPresets.isEmpty()) {
+            item {
+                PresetCard {
+                    Text(stringResource(R.string.no_quick_presets), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(R.string.quick_presets_help),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
-    } else {
-        Text(stringResource(R.string.no_quick_presets))
+        items(quickPresets) { preset ->
+            PresetCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(preset.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    IconButton(onClick = { onEdit(preset.name) }) {
+                        Icon(painterResource(R.drawable.edit_24px), stringResource(R.string.edit))
+                    }
+                    IconButton(onClick = { deleteDialog = preset.name }) {
+                        Icon(painterResource(R.drawable.delete_24px), stringResource(R.string.delete))
+                    }
+                }
+                val changes = preset.fields.filter { it.isEnabled && it.settingId !in hiddenFields }
+                    .map { translateSettingId(it.settingId) }
+                Text(
+                    if (changes.isEmpty()) {
+                        stringResource(R.string.quick_preset_changes_nothing)
+                    } else {
+                        changes.joinToString()
+                    },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(onClick = { onActivate(preset.name) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.activate))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PresetCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }
 
@@ -170,49 +211,38 @@ fun EditQuickPresetPage(
     onToggleSetting: (name: String, setting: String, isEnabled: Boolean) -> Unit,
     onLoadCurrentSettings: () -> Unit,
 ) {
-    var isInfoDialogOpen by remember { mutableStateOf(false) }
-    if (isInfoDialogOpen) {
-        AlertDialog(
-            onDismissRequest = { isInfoDialogOpen = false },
-            confirmButton = {},
-            dismissButton = { Button(onClick = { isInfoDialogOpen = false }) { Text(stringResource(R.string.close)) } },
-            title = { Text(stringResource(R.string.load_current_settings)) },
-            text = { Text(stringResource(R.string.load_current_settings_help)) },
-        )
-    }
-
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    val context = LocalContext.current
+    LazyColumn(
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         item {
-            Row {
-                Button(
-                    modifier = Modifier.weight(1f),
-                    onClick = onLoadCurrentSettings,
-                ) { Text(stringResource(R.string.load_current_settings)) }
-                IconButton(onClick = { isInfoDialogOpen = true }) {
-                    Icon(
-                        painter = painterResource(R.drawable.info_24px),
-                        contentDescription = stringResource(R.string.information),
-                    )
+            PresetCard {
+                Text(quickPreset.name, style = MaterialTheme.typography.titleLarge)
+                Text(
+                    stringResource(R.string.load_current_settings_help),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(onClick = onLoadCurrentSettings, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.load_current_settings))
                 }
             }
         }
-        items(quickPreset.fields) { field ->
-            Card(onClick = { onToggleSetting(quickPreset.name, field.settingId, !field.isEnabled) }) {
-                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+        items(quickPreset.fields.filter { it.settingId !in hiddenFields }) { field ->
+            Card(
+                onClick = { onToggleSetting(quickPreset.name, field.settingId, !field.isEnabled) },
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            ) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(translateSettingId(field.settingId), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            modifier = Modifier.weight(1f),
-                            text = translateSettingId(field.settingId),
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Switch(
-                            checked = field.isEnabled,
-                            onCheckedChange = null,
+                            readableValue(context, settings[field.settingId], field.value),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Text(
-                        text = translateValue(settings[field.settingId], field.value),
-                    )
+                    Switch(checked = field.isEnabled, onCheckedChange = null)
                 }
             }
         }
