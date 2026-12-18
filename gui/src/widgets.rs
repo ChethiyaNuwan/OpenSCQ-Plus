@@ -8,7 +8,7 @@ use cosmic::{
     widget::{self, canvas},
 };
 
-use crate::{art::LightFrame, stage};
+use crate::{art::LightFrame, fl, stage};
 
 /// The icons of the Android app
 #[derive(Debug, Clone, Copy)]
@@ -21,6 +21,8 @@ pub enum Icon {
     Unlink,
     Power,
     Plus,
+    Close,
+    Playing,
 }
 
 impl Icon {
@@ -59,6 +61,8 @@ impl Icon {
             ),
             Self::Power => stroked!(r##"<path d="M12,3v9M7,6.3a8,8 0,1 0,10 0"/>"##),
             Self::Plus => stroked!(r##"<path d="M12,5v14M5,12h14"/>"##),
+            Self::Close => stroked!(r##"<path d="M6,6l12,12M18,6L6,18"/>"##),
+            Self::Playing => stroked!(r##"<path d="M5,10v7M10,5v12M15,12v5M20,8v9"/>"##),
         }
         .as_bytes()
     }
@@ -163,6 +167,136 @@ pub fn square_toggle<'a, M: Clone + 'static>(
         on_press,
     )
     .width(Length::Fill)
+    .into()
+}
+
+/// The height of a tile for a connected device, so that a free one next to it is as tall
+const DEVICE_TILE_HEIGHT: f32 = 124.0;
+
+/// A phone or computer that is connected, lit while its sound is playing
+pub fn device_tile<'a, M: Clone + 'static>(
+    name: String,
+    is_playing: bool,
+    on_disconnect: M,
+) -> Element<'a, M> {
+    let (icon, status, fill) = if is_playing {
+        (Icon::Playing, fl!("playing"), Fill::Tonal)
+    } else {
+        (Icon::Bluetooth, fl!("connected"), Fill::Raised)
+    };
+    let icon = widget::container(icon.view(20))
+        .center(Length::Fixed(40.0))
+        .class(cosmic::style::Container::custom(move |theme| {
+            let (background, foreground) = if is_playing {
+                (accent(theme), stage::INK)
+            } else {
+                (mix(stage::RAISED, Color::WHITE, 0.1), Color::WHITE)
+            };
+            cosmic::iced::widget::container::Style {
+                background: Some(background.into()),
+                icon_color: Some(foreground),
+                border: Border {
+                    radius: 20.0.into(),
+                    ..Default::default()
+                },
+                ..Default::default()
+            }
+        }));
+    let status = widget::text::caption(status);
+    let status = if is_playing {
+        status.class(cosmic::theme::Text::Accent)
+    } else {
+        status
+    };
+    widget::container(
+        widget::column![
+            widget::row![
+                icon,
+                widget::space().width(Length::Fill),
+                widget::tooltip(
+                    round_button(Icon::Unlink, 36.0, 18, fill, on_disconnect),
+                    widget::text::body(fl!("disconnect")),
+                    widget::tooltip::Position::Top,
+                ),
+            ]
+            .align_y(alignment::Vertical::Center),
+            widget::space().height(Length::Fill),
+            widget::text::heading(name).wrapping(cosmic::iced::widget::text::Wrapping::None),
+            status,
+        ]
+        .spacing(2),
+    )
+    .padding(16)
+    .width(Length::Fill)
+    .height(Length::Fixed(DEVICE_TILE_HEIGHT))
+    .clip(true)
+    .class(cosmic::style::Container::custom(move |theme| {
+        let (background, foreground) = fill.colors(theme);
+        cosmic::iced::widget::container::Style {
+            background: Some(background.into()),
+            text_color: Some(foreground),
+            icon_color: Some(foreground),
+            border: Border {
+                radius: 22.0.into(),
+                width: 1.0,
+                color: if is_playing {
+                    accent(theme)
+                } else {
+                    background
+                },
+            },
+            ..Default::default()
+        }
+    }))
+    .into()
+}
+
+/// The place of a device that could still be connected
+pub fn free_device_tile<'a, M: 'a>() -> Element<'a, M> {
+    widget::container(widget::text::caption(fl!("free-connection")))
+        .center_x(Length::Fill)
+        .center_y(Length::Fixed(DEVICE_TILE_HEIGHT))
+        .class(cosmic::style::Container::custom(|_| {
+            cosmic::iced::widget::container::Style {
+                text_color: Some(Color {
+                    a: 0.6,
+                    ..Color::WHITE
+                }),
+                border: Border {
+                    radius: 22.0.into(),
+                    width: 1.0,
+                    color: stage::RAISED,
+                },
+                ..Default::default()
+            }
+        }))
+        .into()
+}
+
+/// A device that is remembered but not connected. It can't be connected without a message for it.
+pub fn saved_device_row<'a, M: Clone + 'static>(
+    name: String,
+    on_connect: Option<M>,
+    on_forget: M,
+) -> Element<'a, M> {
+    widget::container(
+        widget::row![
+            widget::text::body(name)
+                .wrapping(cosmic::iced::widget::text::Wrapping::None)
+                .width(Length::Fill),
+            widget::button::text(fl!("connect")).on_press_maybe(on_connect),
+            widget::tooltip(
+                round_button(Icon::Close, 32.0, 14, Fill::Raised, on_forget),
+                widget::text::body(fl!("remove")),
+                widget::tooltip::Position::Top,
+            ),
+        ]
+        .spacing(8)
+        .align_y(alignment::Vertical::Center),
+    )
+    .padding([8, 8, 8, 16])
+    .width(Length::Fill)
+    .class(pill(stage::RAISED, 16.0))
     .into()
 }
 

@@ -54,10 +54,14 @@ const CARDS: [Card; 4] = [
         settings: &[
             SettingId::DualConnections,
             SettingId::DualConnectionsDevices,
+            SettingId::DualConnectionsPlayingDevice,
         ],
         category: CategoryId::DualConnections,
     },
 ];
+
+/// No device connects to more at once
+const MAX_CONNECTIONS: usize = 2;
 
 const BATTERIES: [(SettingId, SettingId); 3] = [
     (SettingId::BatteryLevel, SettingId::IsCharging),
@@ -395,7 +399,7 @@ impl DeviceSettingsModel {
         Some(match dashboard_card.category {
             CategoryId::Equalizer => self.view_equalizer_card(),
             CategoryId::Lights => self.view_lights_card(opens_pages),
-            CategoryId::DualConnections => self.view_devices_card(&present),
+            CategoryId::DualConnections => self.view_devices_card(),
             _ => self.view_controls_card(dashboard_card.category, &present, opens_pages),
         })
     }
@@ -623,43 +627,84 @@ impl DeviceSettingsModel {
         column.into()
     }
 
-    /// The phones and computers the device is connected to
-    fn view_devices_card<'a>(
-        &'a self,
-        present: &[(SettingId, &'a SettingUiState)],
-    ) -> Element<'a, Message> {
+    /// The phones and computers the device is connected to, and those it remembers
+    fn view_devices_card(&self) -> Element<'_, Message> {
+        let is_enabled = match self.state(SettingId::DualConnections) {
+            Some(SettingVariantUiState::Toggle { value }) => Some(*value),
+            _ => None,
+        };
         let mut column = widget::column![].spacing(16);
-        for (setting_id, setting) in present {
-            let setting_id = *setting_id;
-            match &setting.variant_state {
-                SettingVariantUiState::Toggle { value } => {
-                    column = column.push(toggle_row(
-                        setting.translated_name.clone(),
-                        *value,
-                        move |on| Message::SetSetting(setting_id, on.into()),
+        if let Some(is_enabled) = is_enabled {
+            column = column.push(
+                widget::row![
+                    widget::column![
+                        widget::text::heading(SettingId::DualConnections.translate()),
+                        widget::text::caption(fl!("dual-connections-help")),
+                    ]
+                    .spacing(2)
+                    .width(Length::Fill),
+                    widget::toggler(is_enabled)
+                        .on_toggle(|on| Message::SetSetting(SettingId::DualConnections, on.into())),
+                ]
+                .spacing(12)
+                .align_y(alignment::Vertical::Center),
+            );
+        }
+        if let Some(SettingVariantUiState::MultiSelectWithRemove {
+            setting: select,
+            values: connected,
+        }) = self.state(SettingId::DualConnectionsDevices)
+            && is_enabled != Some(false)
+        {
+            // the addresses tell apart devices with the same name
+            let devices = select.options.iter().zip(&select.localized_options);
+            let playing = match self.state(SettingId::DualConnectionsPlayingDevice) {
+                Some(SettingVariantUiState::Information { value, .. }) => Some(value.as_str()),
+                _ => None,
+            };
+            let mut slots = devices
+                .clone()
+                .filter(|(address, _)| connected.contains(address))
+                .map(|(address, name)| {
+                    let others = connected
+                        .iter()
+                        .filter(|other| *other != address)
+                        .cloned()
+                        .collect::<Vec<_>>();
+                    widgets::device_tile(
+                        name.clone(),
+                        playing == Some(address.as_ref()),
+                        Message::SetSetting(SettingId::DualConnectionsDevices, others.into()),
+                    )
+                })
+                .collect::<Vec<_>>();
+            let has_free_slot = slots.len() < MAX_CONNECTIONS;
+            slots.resize_with(slots.len().max(MAX_CONNECTIONS), widgets::free_device_tile);
+            column = column.push(widget::row(slots).spacing(12));
+
+            let mut saved = devices
+                .filter(|(address, _)| !connected.contains(address))
+                .peekable();
+            if saved.peek().is_some() {
+                let mut list = widget::column![widget::text::caption(if has_free_slot {
+                    fl!("saved-devices")
+                } else {
+                    fl!("saved-devices-full")
+                }),]
+                .spacing(8);
+                for (address, name) in saved {
+                    let connect = has_free_slot.then(|| {
+                        let mut values = connected.clone();
+                        values.push(address.clone());
+                        Message::SetSetting(SettingId::DualConnectionsDevices, values.into())
+                    });
+                    list = list.push(widgets::saved_device_row(
+                        name.clone(),
+                        connect,
+                        Message::AskForgetDevice(address.clone(), name.clone()),
                     ));
                 }
-                SettingVariantUiState::MultiSelectWithRemove {
-                    setting: select,
-                    values,
-                } => {
-                    column = column.push(widget::text::body(fl!("connected-devices")));
-                    // the values are addresses, which only identify the devices
-                    for (option, name) in select.options.iter().zip(&select.localized_options) {
-                        let connected = values.contains(option);
-                        let toggled = if connected {
-                            values.iter().filter(|v| *v != option).cloned().collect()
-                        } else {
-                            let mut values = values.clone();
-                            values.push(option.clone());
-                            values
-                        };
-                        column = column.push(toggle_row(name.clone(), connected, move |_| {
-                            Message::SetSetting(setting_id, toggled.clone().into())
-                        }));
-                    }
-                }
-                _ => column = column.push(self.setting_section(setting)),
+                column = column.push(list);
             }
         }
         if !self.page_settings(CategoryId::DualConnections).is_empty() {

@@ -75,6 +75,9 @@ pub enum Message {
     ReleaseHue,
     AskPowerOff,
     ConfirmPowerOff,
+    /// address and name
+    AskForgetDevice(Cow<'static, str>, String),
+    ConfirmForgetDevice,
     Media(MediaKey),
     PressPlay,
     PlayPressesDone(u32),
@@ -416,6 +419,7 @@ enum Dialog {
     ModifiableSelectRemove(SettingId, Cow<'static, str>),
     ImportStringConfirm(SettingId, String),
     PowerOffConfirm,
+    ForgetDeviceConfirm(Cow<'static, str>, String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -705,6 +709,17 @@ impl DeviceSettingsModel {
                         .primary_action(
                             widget::button::suggested(fl!("confirm"))
                                 .on_press(Message::ConfirmImportString),
+                        )
+                        .secondary_action(
+                            widget::button::text(fl!("cancel")).on_press(Message::CancelDialog),
+                        )
+                        .into(),
+                    Dialog::ForgetDeviceConfirm(_address, name) => widget::dialog()
+                        .title(fl!("remove-item", name = name.as_str()))
+                        .body(fl!("prompt-forget-device"))
+                        .primary_action(
+                            widget::button::destructive(fl!("remove"))
+                                .on_press(Message::ConfirmForgetDevice),
                         )
                         .secondary_action(
                             widget::button::text(fl!("cancel")).on_press(Message::CancelDialog),
@@ -1295,6 +1310,19 @@ impl DeviceSettingsModel {
                 self.dialog = None;
                 self.set_setting(SettingId::PowerOff, true.into())
             }
+            Message::AskForgetDevice(address, name) => {
+                self.dialog = Some(Dialog::ForgetDeviceConfirm(address, name));
+                Action::None
+            }
+            Message::ConfirmForgetDevice => match self.dialog.take() {
+                Some(Dialog::ForgetDeviceConfirm(address, _name)) => self.set_setting(
+                    SettingId::DualConnectionsDevices,
+                    Value::MultiSelectWithRemoveCommand(
+                        settings::MultiSelectWithRemoveCommand::Remove(address),
+                    ),
+                ),
+                _ => Action::None,
+            },
             Message::Media(key) => press_media_key(key),
             Message::PressPlay => {
                 self.play_presses += 1;
