@@ -26,6 +26,7 @@ quick-presets-help = A quick preset saves settings you choose, to apply them all
 quick-preset-changes-nothing = Changes nothing yet. Edit it to choose settings.
 on = On
 off = Off
+device-not-answering = The device isn't responding. Close Soundcore or { $name } on your other devices, then try again.
 no-device-connected = No device connected
 open-app = Open { $name }
 quit-app = Quit { $name }

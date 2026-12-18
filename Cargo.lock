@@ -4475,7 +4475,7 @@ dependencies = [
 
 [[package]]
 name = "openscq30-gui"
-version = "2.13.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "dirs",

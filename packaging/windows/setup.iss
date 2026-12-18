@@ -6,9 +6,9 @@
 AppName={#AppName}
 AppVersion={#AppVersion}
 VersionInfoVersion={#AppVersion}
-AppCopyright=(C) Kyle Scheuing
+AppCopyright=(C) Crescentric, (C) Kyle Scheuing
 AppPublisher=Crescentric
-AppPublisherURL=https://github.com/ChethiyaNuwan/OpenSCQ-Plus
+AppPublisherURL=https://github.com/Crescentric-Labs/OpenSCQ-Plus
 OutputBaseFilename=openscq30-gui-installer
 WizardStyle=modern
 DefaultDirName={autopf}\{#AppName}

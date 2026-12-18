@@ -1,4 +1,6 @@
 fallback_language = "en"
 
 [fluent]
+# named here because it would otherwise be worked out from Cargo.toml
+domain = "openscq30-gui"
 assets_dir = "i18n"

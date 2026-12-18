@@ -186,11 +186,17 @@ impl Application for AppModel {
             .name(stage::APP_NAME)
             .icon(crate::icons::openscq30())
             .version(env!("CARGO_PKG_VERSION"))
-            .author(env!("CARGO_PKG_AUTHORS"))
+            .author("Crescentric")
             .license(env!("CARGO_PKG_LICENSE"))
-            .comments("Based on OpenSCQ30. Not affiliated with Anker or Soundcore.")
+            .comments(
+                "Based on OpenSCQ30 by Kyle Scheuing and contributors. \
+                 Not affiliated with Anker or Soundcore.",
+            )
             .links([
-                ("OpenSCQ+", "https://github.com/ChethiyaNuwan/OpenSCQ-Plus"),
+                (
+                    "OpenSCQ+",
+                    "https://github.com/Crescentric-Labs/OpenSCQ-Plus",
+                ),
                 ("OpenSCQ30", env!("CARGO_PKG_REPOSITORY")),
             ]);
 
@@ -613,10 +619,17 @@ impl AppModel {
                                     Err(err) => {
                                         let err = anyhow::Error::from(err);
                                         tracing::warn!("soft_error: {err:?}");
-                                        Ok(Message::ConnectToDeviceFailed(fl!(
-                                                "error-with-message",
-                                                err = format!("{err:#}")
-                                        )).into())
+                                        // it accepts a connection but stays silent while
+                                        // another device is controlling it
+                                        let silent = matches!(
+                                            err.downcast_ref(),
+                                            Some(openscq30_lib::device::Error::ActionTimedOut { .. })
+                                        );
+                                        Ok(Message::ConnectToDeviceFailed(if silent {
+                                            fl!("device-not-answering", name = stage::APP_NAME)
+                                        } else {
+                                            fl!("error-with-message", err = format!("{err:#}"))
+                                        }).into())
                                     },
                                 }
                             })

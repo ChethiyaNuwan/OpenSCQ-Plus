@@ -46,9 +46,10 @@
     <string name="back">Back</string>
     <string name="info">Info</string>
     <string name="source_code" tools:ignore="TypographyOther">
-        &lt;p>The source code and bug reports are available at &lt;a href="https://github.com/ChethiyaNuwan/OpenSCQ-Plus">https://github.com/ChethiyaNuwan/OpenSCQ-Plus&lt;/a>.&lt;/p>
+        &lt;p>The source code and bug reports are available at &lt;a href="https://github.com/Crescentric-Labs/OpenSCQ-Plus">https://github.com/Crescentric-Labs/OpenSCQ-Plus&lt;/a>.&lt;/p>
         &lt;br>
 
+        &lt;p>Copyright (C) Crescentric&lt;/p>
         &lt;p>Copyright (C) Kyle Scheuing&lt;/p>
         &lt;br>
 
@@ -107,7 +108,7 @@
     <string name="error_saving_quick_preset">Error saving quick preset</string>
     <string name="error_activating_quick_preset">Error activating quick preset</string>
     <string name="error_changing_settings">Error changing settings</string>
-    <string name="error_connecting">Error connecting</string>
+    <string name="error_connecting">Couldn\'t connect. Close Soundcore or OpenSCQ+ on your other devices, then try again.</string>
     <string name="copy_x_to_clipboard">Copy %s to Clipboard</string>
     <string name="confirm">Confirm</string>
     <string name="import_">Import</string>
@@ -122,7 +123,7 @@
             &lt;li>Quick presets are now stored in a different format, and no automatic migration is available, so they must be re-created.&lt;/li>
             &lt;li>Device model auto detection is removed, so you now need to select the device model when adding a device.&lt;/li>
         &lt;/ul>
-        &lt;p>See &lt;a href="https://github.com/Oppzippy/OpenSCQ30/blob/master/CHANGELOG.md">CHANGELOG.md&lt;/a> for details.&lt;/p>
+        &lt;p>See &lt;a href="https://github.com/Crescentric-Labs/OpenSCQ-Plus/blob/master/CHANGELOG.md">CHANGELOG.md&lt;/a> for details.&lt;/p>
     </string>
     <string name="delete_quick_preset">Delete Quick Preset</string>
     <string name="error_deleting_quick_preset">Error deleting quick preset</string>
