@@ -309,7 +309,9 @@ impl DeviceSettingsModel {
             self.battery_pills(),
         ]
         .spacing(12)
-        .padding([16, 16, 4, 16]);
+        .padding([16, 16, 4, 16])
+        .width(Length::Fill)
+        .align_x(alignment::Horizontal::Center);
         if self.state(SettingId::Volume).is_none() {
             column = column.push(card(media_controls()));
         }
@@ -866,6 +868,8 @@ pub fn view_quick_panel_without_device<'a>() -> Element<'a, Message> {
     ]
     .spacing(12)
     .padding(16)
+    .width(Length::Fill)
+    .align_x(alignment::Horizontal::Center)
     .into()
 }
 
