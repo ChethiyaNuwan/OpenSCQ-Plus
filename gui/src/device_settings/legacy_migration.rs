@@ -11,7 +11,7 @@ use crate::{equalizer_line::EqualizerLine, fl, openscq30_v1_migration::LegacyEqu
 struct LegacyProfileInfo {
     name: String,
     values: Vec<i16>,
-    visualization: EqualizerLine<Message>,
+    visualization: EqualizerLine,
 }
 pub struct LegacyMigrationModel {
     profiles: Vec<LegacyProfileInfo>,
@@ -55,7 +55,8 @@ impl LegacyMigrationModel {
                         widget::responsive(|size| {
                             profile
                                 .visualization
-                                .view()
+                                .clone()
+                                .view(90.0)
                                 .apply(widget::container)
                                 .width(size.width)
                                 .height(40)

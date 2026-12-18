@@ -7,11 +7,11 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName", "Oppzippy"
-            VALUE "FileDescription", "OpenSCQ30"
+            VALUE "FileDescription", "OpenSCQ+"
             VALUE "FileVersion", "${VERSION}"
             VALUE "InternalName", "openscq30-gui"
             VALUE "OriginalFilename", "openscq30-gui.exe"
-            VALUE "ProductName", "OpenSCQ30"
+            VALUE "ProductName", "OpenSCQ+"
             VALUE "ProductVersion", "${VERSION}"
             VALUE "LegalCopyright", "(C) Kyle Scheuing"
         END

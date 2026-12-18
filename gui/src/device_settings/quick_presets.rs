@@ -1,13 +1,48 @@
 use cosmic::{
-    Element, Task,
+    Apply, Element, Task,
     app::ContextDrawer,
     iced::{Length, alignment},
     widget,
 };
 use openscq30_i18n::Translate;
-use openscq30_lib::{quick_presets::QuickPresetsHandler, settings, storage::QuickPreset};
+use openscq30_lib::{
+    quick_presets::QuickPresetsHandler,
+    settings::{self, Setting, SettingId, Value},
+    storage::QuickPreset,
+};
 
-use crate::{app::DebugOpenSCQ30Device, fl, handle_soft_error, utils::coalesce_result};
+use crate::{app::DebugOpenSCQ30Device, fl, handle_soft_error, stage, utils::coalesce_result};
+
+/// A setting's value as a person would say it, rather than as it is stored
+fn readable_value(setting: Option<&Setting>, value: &Value) -> String {
+    match (setting, value) {
+        (_, Value::Bool(true)) => fl!("on"),
+        (_, Value::Bool(false)) => fl!("off"),
+        (Some(Setting::PresetEqualizerProfileSelect { select, .. }), value) => value
+            .try_as_optional_str()
+            .ok()
+            .flatten()
+            .and_then(|selected| select.options.iter().position(|option| option == selected))
+            .and_then(|i| select.localized_options.get(i).cloned())
+            .unwrap_or_else(|| fl!("none")),
+        // stored as whole numbers, shown in dB like on the equalizer's own page
+        (Some(Setting::Equalizer { setting, .. }), Value::I16Vec(bands)) => {
+            let digits = usize::from(setting.fraction_digits.unsigned_abs());
+            let scale = 10f32.powi(i32::from(setting.fraction_digits));
+            bands
+                .iter()
+                .map(|band| format!("{:.digits$}", f32::from(*band) / scale))
+                .collect::<Vec<_>>()
+                .join(", ")
+        }
+        _ => settings::localize_value(setting, value),
+    }
+}
+
+/// Actions rather than settings, so there is nothing for a preset to keep
+fn is_action(setting_id: SettingId) -> bool {
+    matches!(setting_id, SettingId::PlayPause | SettingId::PowerOff)
+}
 
 #[derive(Debug, Clone)]
 pub enum Message {
@@ -67,29 +102,75 @@ impl QuickPresetsModel {
     }
 
     pub fn view(&self) -> Element<'_, Message> {
-        if let Some(quick_presets) = &self.quick_presets {
-            widget::column![
-                widget::button::standard(fl!("create-quick-preset"))
-                    .on_press(Message::ShowCreateQuickPresetDialog),
-                widget::column(quick_presets.iter().enumerate().map(|(i, preset)| {
-                    widget::row![
-                        widget::text(&preset.name).width(Length::Fill),
-                        widget::button::standard(fl!("activate"))
-                            .on_press(Message::ActivateQuickPreset(i)),
-                        widget::button::standard(fl!("edit")).on_press(Message::EditQuickPreset(i)),
-                        widget::button::destructive(fl!("delete"))
-                            .on_press(Message::ShowDeleteQuickPresetDialog(i)),
-                    ]
-                    .padding(10)
-                    .align_y(alignment::Vertical::Center)
-                    .into()
-                })),
-            ]
-            .width(Length::Fill)
-            .into()
-        } else {
-            widget::text(fl!("loading-item", item = fl!("quick-presets"))).into()
+        let Some(quick_presets) = &self.quick_presets else {
+            return widget::text(fl!("loading-item", item = fl!("quick-presets"))).into();
+        };
+        let mut cards = widget::column![widget::text::title3(fl!("quick-presets"))].spacing(12);
+        if quick_presets.is_empty() {
+            cards =
+                cards.push(stage::panel(widget::text::body(fl!("quick-presets-help"))).padding(20));
         }
+        for (i, preset) in quick_presets.iter().enumerate() {
+            cards = cards.push(Self::card(i, preset));
+        }
+        cards = cards.push(
+            widget::button::standard(fl!("create-quick-preset"))
+                .on_press(Message::ShowCreateQuickPresetDialog),
+        );
+        widget::scrollable(
+            cards
+                .padding([0, 16, 16, 16])
+                .max_width(600)
+                .apply(widget::container)
+                .center_x(Length::Fill),
+        )
+        .height(Length::Fill)
+        .into()
+    }
+
+    /// What the preset changes, with the buttons to use it
+    fn card(index: usize, preset: &QuickPreset) -> Element<'_, Message> {
+        let changes = preset
+            .fields
+            .iter()
+            .filter(|field| field.is_enabled && !is_action(field.setting_id))
+            .map(|field| field.setting_id.translate())
+            .collect::<Vec<_>>();
+        let icon_button = |icon, name: String, message| {
+            widget::tooltip(
+                widget::button::icon(widget::icon::from_name(icon)).on_press(message),
+                widget::text::body(name),
+                widget::tooltip::Position::Top,
+            )
+        };
+        stage::panel(
+            widget::column![
+                widget::row![
+                    widget::text::title4(&preset.name).width(Length::Fill),
+                    icon_button(
+                        "edit-symbolic",
+                        fl!("edit"),
+                        Message::EditQuickPreset(index)
+                    ),
+                    icon_button(
+                        "edit-delete-symbolic",
+                        fl!("delete"),
+                        Message::ShowDeleteQuickPresetDialog(index)
+                    ),
+                ]
+                .align_y(alignment::Vertical::Center),
+                widget::text::body(if changes.is_empty() {
+                    fl!("quick-preset-changes-nothing")
+                } else {
+                    changes.join(", ")
+                }),
+                widget::button::suggested(fl!("activate"))
+                    .on_press(Message::ActivateQuickPreset(index)),
+            ]
+            .spacing(12),
+        )
+        .padding(20)
+        .into()
     }
 
     pub fn dialog(&self) -> Option<Element<'_, Message>> {
@@ -131,24 +212,35 @@ impl QuickPresetsModel {
                 title: Some(editing_quick_preset.name.as_str().into()),
                 actions: None,
                 header: None,
-                content: widget::column(editing_quick_preset.fields.iter().enumerate().map(
-                    |(i, field)| {
-                        widget::column![
-                            widget::toggler(field.is_enabled)
-                                .label(field.setting_id.translate())
-                                .width(Length::Fill)
-                                .on_toggle(move |enabled| {
-                                    Message::EditQuickPresetToggleField(i, enabled)
-                                }),
-                            widget::text::body(settings::localize_value(
-                                self.device.setting(&field.setting_id).as_ref(),
-                                &field.value,
-                            )),
-                        ]
-                        .padding(8)
-                        .into()
-                    },
-                ))
+                content: widget::column(
+                    editing_quick_preset
+                        .fields
+                        .iter()
+                        // the index is that of the preset's field, so filter after numbering
+                        .enumerate()
+                        .filter(|(_, field)| !is_action(field.setting_id))
+                        .map(|(i, field)| {
+                            stage::panel(
+                                widget::row![
+                                    widget::column![
+                                        widget::text::heading(field.setting_id.translate()),
+                                        widget::text::body(readable_value(
+                                            self.device.setting(&field.setting_id).as_ref(),
+                                            &field.value,
+                                        )),
+                                    ]
+                                    .width(Length::Fill),
+                                    widget::toggler(field.is_enabled).on_toggle(move |enabled| {
+                                        Message::EditQuickPresetToggleField(i, enabled)
+                                    }),
+                                ]
+                                .spacing(12)
+                                .align_y(alignment::Vertical::Center),
+                            )
+                            .into()
+                        }),
+                )
+                .spacing(8)
                 .push(
                     widget::button::standard(fl!("overwrite-with-current-settings")).on_press(
                         Message::SnapshotQuickPresetSettings(editing_quick_preset.name.to_owned()),

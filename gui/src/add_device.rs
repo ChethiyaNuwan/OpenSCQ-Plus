@@ -13,7 +13,10 @@ use openscq30_lib::{
 use strum::IntoEnumIterator;
 use tracing::error;
 
-use crate::fl;
+use crate::{
+    art::{self, LightFrame},
+    fl,
+};
 
 pub struct AddDeviceModel {
     stage: Stage,
@@ -121,11 +124,25 @@ impl AddDeviceModel {
                     .sorted_by(|(_, left), (_, right)| left.cmp(right))
                     .map(|(device_model, _)| {
                         // custom button with ButtonClass::Text because button::text ignores width(Length::Fill)
-                        widget::button::custom(widget::text(device_model.translate()))
-                            .class(widget::button::ButtonClass::Text)
-                            .width(Length::Fill)
-                            .on_press(Message::SelectModel(device_model, false))
-                            .into()
+                        widget::button::custom(
+                            widget::row![
+                                art::device_art(
+                                    art::device_kind(device_model),
+                                    Vec::new(),
+                                    LightFrame::default(),
+                                    32.0,
+                                )
+                                .apply(widget::container)
+                                .width(Length::Fixed(52.0)),
+                                widget::text(device_model.translate()),
+                            ]
+                            .spacing(12)
+                            .align_y(alignment::Vertical::Center),
+                        )
+                        .class(widget::button::ButtonClass::Text)
+                        .width(Length::Fill)
+                        .on_press(Message::SelectModel(device_model, false))
+                        .into()
                     }),
             ),)
         ]
@@ -198,11 +215,17 @@ impl AddDeviceModel {
                             .map(|(index, device)| {
                                 widget::button::custom(
                                     widget::row![
+                                        art::device_art(
+                                            art::device_kind(ui_model.device_model),
+                                            Vec::new(),
+                                            LightFrame::default(),
+                                            40.0,
+                                        )
+                                        .apply(widget::container)
+                                        .width(Length::Fixed(64.0)),
                                         widget::text(&device.name),
-                                        widget::text(device.mac_address.to_string())
-                                            .align_x(alignment::Horizontal::Right)
-                                            .width(Length::Fill),
                                     ]
+                                    .spacing(12)
                                     .align_y(alignment::Vertical::Center),
                                 )
                                 .name(&device.name)

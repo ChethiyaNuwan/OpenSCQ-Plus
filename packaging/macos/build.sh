@@ -11,6 +11,8 @@ rm -rf "$app_dir"
 mkdir -p "$app_dir/Contents/MacOS"
 
 cp "$script_dir/Info.plist" "$app_dir/Contents/Info.plist"
+mkdir -p "$app_dir/Contents/Resources"
+cp "$script_dir/AppIcon.icns" "$app_dir/Contents/Resources/AppIcon.icns"
 cp "$input_binary" "$app_dir/Contents/MacOS/openscq30-gui"
 chmod +x "$app_dir/Contents/MacOS/openscq30-gui"
 

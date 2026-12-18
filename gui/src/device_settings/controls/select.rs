@@ -7,7 +7,7 @@ use cosmic::{
 };
 use openscq30_lib::settings::Select;
 
-use crate::{device_settings::labeled_setting_row, fl};
+use crate::fl;
 
 pub fn select<'a, M>(
     name: Cow<'a, str>,
@@ -20,13 +20,14 @@ where
 {
     let selected_index = setting.options.iter().position(|option| option == value);
     let options = setting.options.to_owned();
-    labeled_setting_row(
+    widget::settings::item(
         name,
         widget::dropdown(&setting.localized_options, selected_index, move |index| {
             on_change(&options[index])
         })
-        .width(Length::Fill),
+        .width(Length::Fixed(260.0)),
     )
+    .into()
 }
 
 pub fn optional_select<'a, M>(
@@ -52,7 +53,7 @@ where
         })
         .unwrap_or_default();
     let options = setting.options.to_owned();
-    labeled_setting_row(
+    widget::settings::item(
         name,
         widget::row![
             widget::dropdown(
@@ -66,9 +67,10 @@ where
                     })
                 },
             )
-            .width(Length::Fill),
+            .width(Length::Fixed(260.0)),
         ],
     )
+    .into()
 }
 
 pub fn modifiable_select<'a, M>(
@@ -86,14 +88,14 @@ where
         value.and_then(|value| setting.options.iter().position(|option| option == value));
     let maybe_deselect_message = value.is_some().then_some(on_remove);
     let options = setting.options.to_owned();
-    labeled_setting_row(
+    widget::settings::item(
         name,
         widget::Row::with_capacity(3)
             .push(
                 widget::dropdown(&setting.localized_options, selected_index, move |index| {
                     on_change(&options[index])
                 })
-                .width(Length::Fill),
+                .width(Length::Fixed(260.0)),
             )
             .push_maybe(maybe_deselect_message.map(|deselect_message| {
                 widget::button::icon(widget::icon::from_name("list-remove-symbolic"))
@@ -103,6 +105,7 @@ where
                 widget::button::icon(widget::icon::from_name("list-add-symbolic")).on_press(on_add),
             ),
     )
+    .into()
 }
 
 pub fn multi_select<'a, M>(

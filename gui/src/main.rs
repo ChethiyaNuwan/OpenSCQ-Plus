@@ -6,16 +6,24 @@ use tracing_subscriber::EnvFilter;
 
 mod add_device;
 mod app;
+mod art;
 mod config;
 mod device_selection;
 mod device_settings;
 pub mod equalizer_line;
 mod i18n;
 pub mod icons;
+mod media;
+#[cfg(target_os = "macos")]
+mod menu_bar;
 mod openscq30_v1_migration;
+mod stage;
 mod throttle;
+#[cfg(windows)]
+mod tray;
 mod utils;
 mod warning;
+mod widgets;
 
 fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
@@ -62,11 +70,12 @@ fn main() -> anyhow::Result<()> {
     i18n::init(&requested_languages);
     openscq30_lib::i18n::init(&requested_languages);
 
-    let cosmic_settings = match config.get().theme {
-        config::AppTheme::System => cosmic::app::Settings::default(),
-        config::AppTheme::Light => cosmic::app::Settings::default().theme(cosmic::Theme::light()),
-        config::AppTheme::Dark => cosmic::app::Settings::default().theme(cosmic::Theme::dark()),
-    };
+    let cosmic_settings = cosmic::app::Settings::default()
+        .theme(stage::theme(stage::AMBER))
+        .size(cosmic::iced::Size::new(720.0, 860.0));
+    // closing the window leaves the app in the macOS menu bar or next to the Windows clock
+    #[cfg(any(target_os = "macos", windows))]
+    let cosmic_settings = cosmic_settings.exit_on_close(false);
     cosmic::app::run::<app::AppModel>(cosmic_settings, app::AppFlags { config, config_dir })?;
 
     Ok(())

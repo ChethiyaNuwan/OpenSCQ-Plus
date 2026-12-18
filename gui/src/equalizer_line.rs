@@ -1,54 +1,65 @@
-use std::marker::PhantomData;
-
 use cosmic::{
     Element,
-    cosmic_theme::palette::WithAlpha,
-    iced::{Length, Point},
+    iced::{Color, Length, Point, Rectangle, mouse},
     widget::{self, canvas},
 };
-use itertools::Itertools;
 
-pub struct EqualizerLine<Message> {
-    _message: PhantomData<Message>,
-    cache: canvas::Cache,
+/// A smooth curve through the equalizer's bands
+#[derive(Clone)]
+pub struct EqualizerLine {
     min: i16,
     max: i16,
     values: Vec<i16>,
 }
 
-impl<Message> EqualizerLine<Message> {
+impl EqualizerLine {
     pub fn new(min: i16, max: i16, values: Vec<i16>) -> Self {
-        Self {
-            _message: PhantomData,
-            cache: Default::default(),
-            min,
-            max,
-            values,
-        }
+        Self { min, max, values }
     }
 
-    pub fn view(&self) -> Element<'_, Message> {
+    pub fn view<'a, M: 'a>(self, height: f32) -> Element<'a, M> {
         widget::canvas(self)
             .width(Length::Fill)
-            .height(Length::Fill)
+            .height(Length::Fixed(height))
             .into()
     }
 
-    fn points(&self, width: f32, height: f32, padding: f32) -> impl Iterator<Item = Point<f32>> {
-        let width_without_padding = width - padding * 2.0;
-        let height_without_padding = height - padding * 2.0;
-        let range = self.max - self.min;
-        self.values.iter().enumerate().map(move |(i, v)| {
-            let normalized_x = i as f32 / (self.values.len() - 1) as f32;
-            let x = normalized_x * width_without_padding + padding;
-            let normalized_y = 1f32 - ((v - self.min) as f32 / range as f32);
-            let y = normalized_y * height_without_padding + padding;
-            Point::new(x, y)
-        })
+    fn points(&self, width: f32, height: f32, padding: f32) -> Vec<Point> {
+        let range = f32::from(self.max - self.min);
+        let last = self.values.len().saturating_sub(1).max(1) as f32;
+        self.values
+            .iter()
+            .enumerate()
+            .map(|(i, v)| {
+                let x = i as f32 / last * (width - padding * 2.0) + padding;
+                let y =
+                    (1.0 - f32::from(v - self.min) / range) * (height - padding * 2.0) + padding;
+                Point::new(x, y)
+            })
+            .collect()
     }
 }
 
-impl<Message> canvas::Program<Message, cosmic::Theme, cosmic::Renderer> for EqualizerLine<Message> {
+/// Extends the path through all of the points with a Catmull-Rom spline
+fn curve(path: &mut canvas::path::Builder, points: &[Point]) {
+    let at = |i: usize| points[i.min(points.len() - 1)];
+    for i in 0..points.len() - 1 {
+        let (before, from, to, after) = (at(i.saturating_sub(1)), at(i), at(i + 1), at(i + 2));
+        path.bezier_curve_to(
+            Point::new(
+                from.x + (to.x - before.x) / 6.0,
+                from.y + (to.y - before.y) / 6.0,
+            ),
+            Point::new(
+                to.x - (after.x - from.x) / 6.0,
+                to.y - (after.y - from.y) / 6.0,
+            ),
+            to,
+        );
+    }
+}
+
+impl<Message> canvas::Program<Message, cosmic::Theme, cosmic::Renderer> for EqualizerLine {
     type State = ();
 
     fn draw(
@@ -56,45 +67,44 @@ impl<Message> canvas::Program<Message, cosmic::Theme, cosmic::Renderer> for Equa
         _state: &Self::State,
         renderer: &cosmic::Renderer,
         theme: &cosmic::Theme,
-        bounds: cosmic::iced::Rectangle,
-        _cursor: cosmic::iced::core::mouse::Cursor,
-    ) -> Vec<canvas::Geometry<cosmic::iced::Renderer>> {
-        let equalizer_line = self.cache.draw(renderer, bounds.size(), |frame| {
-            let theme = theme.cosmic();
-
-            for height in [2.0, frame.height() / 2.0, frame.height() - 2.0] {
-                frame.stroke(
-                    &canvas::Path::line(Point::new(0.0, height), Point::new(frame.width(), height)),
-                    canvas::Stroke {
-                        style: canvas::stroke::Style::Solid(
-                            theme.on_bg_color().with_alpha(0.3).into(),
-                        ),
-                        width: 1.0,
-                        line_cap: canvas::LineCap::Square,
-                        line_join: canvas::LineJoin::Bevel,
-                        line_dash: canvas::LineDash::default(),
-                    },
-                );
-            }
-
-            let paths = self
-                .points(frame.width(), frame.height(), 4f32)
-                .tuple_windows()
-                .map(|(left, right)| canvas::Path::line(left, right));
-
-            for path in paths {
-                frame.stroke(
-                    &path,
-                    canvas::Stroke {
-                        style: canvas::stroke::Style::Solid(theme.on_bg_color().into()),
-                        width: 3f32,
-                        line_cap: canvas::LineCap::Round,
-                        line_join: canvas::LineJoin::Round,
-                        line_dash: canvas::LineDash::default(),
-                    },
-                );
-            }
+        bounds: Rectangle,
+        _cursor: mouse::Cursor,
+    ) -> Vec<canvas::Geometry<cosmic::Renderer>> {
+        let mut frame = canvas::Frame::new(renderer, bounds.size());
+        let points = self.points(bounds.width, bounds.height, 6.0);
+        if points.len() < 2 {
+            return vec![frame.into_geometry()];
+        }
+        let accent: Color = theme.cosmic().accent_color().into();
+        let middle = bounds.height / 2.0;
+        frame.stroke(
+            &canvas::Path::line(Point::new(0.0, middle), Point::new(bounds.width, middle)),
+            canvas::Stroke::default()
+                .with_color(Color {
+                    a: 0.15,
+                    ..Color::WHITE
+                })
+                .with_width(1.0),
+        );
+        let area = canvas::Path::new(|path| {
+            path.move_to(Point::new(points[0].x, bounds.height));
+            path.line_to(points[0]);
+            curve(path, &points);
+            path.line_to(Point::new(points[points.len() - 1].x, bounds.height));
+            path.close();
         });
-        vec![equalizer_line]
+        frame.fill(&area, Color { a: 0.18, ..accent });
+        let line = canvas::Path::new(|path| {
+            path.move_to(points[0]);
+            curve(path, &points);
+        });
+        frame.stroke(
+            &line,
+            canvas::Stroke::default()
+                .with_color(accent)
+                .with_width(3.0)
+                .with_line_cap(canvas::LineCap::Round),
+        );
+        vec![frame.into_geometry()]
     }
 }

@@ -3,8 +3,6 @@ use std::borrow::Cow;
 use cosmic::{Element, iced::alignment, widget};
 use openscq30_lib::settings;
 
-use crate::device_settings::labeled_setting_row;
-
 pub fn i32_range<'a, M>(
     name: Cow<'a, str>,
     range: settings::Range<i32>,
@@ -14,12 +12,16 @@ pub fn i32_range<'a, M>(
 where
     M: Clone + 'static,
 {
-    labeled_setting_row(
-        name,
+    // the name is above the slider so that it is never squeezed out of sight
+    widget::column![
+        widget::text::body(name),
         widget::row![
             widget::text::body(value.to_string()).width(40),
             widget::slider(range.range, value, on_change).step(range.step),
         ]
         .align_y(alignment::Vertical::Center),
-    )
+    ]
+    .spacing(8)
+    .padding([4, 16])
+    .into()
 }

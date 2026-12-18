@@ -1,18 +1,23 @@
 mod controls;
+mod dashboard;
 mod legacy_migration;
 mod quick_presets;
+#[cfg(windows)]
+pub use dashboard::view_quick_panel_without_device;
 
 use std::{
     borrow::Cow,
-    collections::{HashMap, hash_map},
+    collections::{BTreeSet, HashMap, hash_map},
     path::PathBuf,
+    time::{Duration, Instant},
 };
 
 use cosmic::{
     Element, Task,
     app::context_drawer::ContextDrawer,
+    cosmic_theme::palette::FromColor,
     iced::{Length, keyboard},
-    widget::{self, color_picker::ColorPickerUpdate, menu::KeyBind, nav_bar},
+    widget::{self, color_picker::ColorPickerUpdate, menu::KeyBind},
 };
 use legacy_migration::LegacyMigrationModel;
 use openscq30_i18n::Translate;
@@ -26,6 +31,7 @@ use tracing::{Instrument, debug};
 use crate::{
     app::DebugOpenSCQ30Device,
     equalizer_line, fl, handle_soft_error,
+    media::{self, MediaKey},
     openscq30_v1_migration::{self, LegacyEqualizerProfile},
     throttle,
     utils::coalesce_result,
@@ -59,6 +65,44 @@ pub enum Message {
     RefreshTimeTwelveHour(SettingId),
     ToggleColorPicker(SettingId),
     ColorPicker(widget::color_picker::ColorPickerUpdate),
+    /// redraws the animated artwork
+    Tick,
+    OpenPage(Page),
+    ToggleColorSlot(usize),
+    SelectAllColors,
+    SetColors(cosmic::iced::Color),
+    DragHue(f32),
+    ReleaseHue,
+    AskPowerOff,
+    ConfirmPowerOff,
+    Media(MediaKey),
+    PressPlay,
+    PlayPressesDone(u32),
+    PressEffect(String),
+    ReleaseEffect(String),
+    LeaveEffect,
+    /// the effect has been held down long enough
+    HoldEffect(u32),
+    EditEffect(String),
+}
+
+fn after(delay: Duration, message: Message) -> Task<Message> {
+    Task::future(async move {
+        tokio::time::sleep(delay).await;
+        message
+    })
+}
+
+fn press_media_key(key: MediaKey) -> Action {
+    match media::press(key) {
+        Ok(()) => Action::None,
+        #[cfg(target_os = "macos")]
+        Err(media::MediaError::NotAllowed) => Action::Warning(fl!("media-not-allowed")),
+        #[cfg(not(any(target_os = "macos", windows)))]
+        Err(media::MediaError::NoPlayerctl) => Action::Warning(fl!("media-no-playerctl")),
+        #[cfg(windows)]
+        Err(err) => match err {},
+    }
 }
 
 impl From<quick_presets::Message> for Message {
@@ -82,9 +126,13 @@ pub enum Action {
     Disconnect,
 }
 
+#[cfg(target_os = "macos")]
+pub use dashboard::battery_summary;
+
 pub struct DeviceSettingsModel {
     device: DebugOpenSCQ30Device,
-    nav_model: nav_bar::Model,
+    /// the pages that were opened on top of the dashboard, the last one being shown
+    pages: Vec<Page>,
     settings_order: Vec<SettingId>,
     settings: HashMap<SettingId, SettingUiState>,
     dialog: Option<Dialog>,
@@ -94,6 +142,19 @@ pub struct DeviceSettingsModel {
     key_binds: HashMap<KeyBind, KeyBindAction>,
     /// Only one color picker can be open at a time, since its updates don't say which setting they
     /// belong to.
+    started: Instant,
+    /// which of the light effect's colors the next swatch changes
+    picked_colors: BTreeSet<usize>,
+    hue: f32,
+    /// presses of the play button that are not acted on yet
+    play_presses: u32,
+    /// the effect being held down, and the number of its press
+    held_effect: Option<String>,
+    effect_press: u32,
+    /// the colors each effect was last seen with, since only the current one's are known
+    effect_colors: HashMap<String, Vec<cosmic::iced::Color>>,
+    /// limits and values of the equalizer, for the curve on the dashboard
+    equalizer: Option<(i16, i16, Vec<i16>)>,
     open_color_picker: Option<SettingId>,
 }
 
@@ -143,6 +204,7 @@ enum SettingVariantUiState {
         value: Option<Cow<'static, str>>,
     },
     Information {
+        value: String,
         translated_value: String,
     },
     ImportString {
@@ -197,9 +259,12 @@ impl From<Setting> for SettingVariantUiState {
                 value,
             } => Self::PresetEqualizerProfileSelect { select, value },
             Setting::Information {
-                value: _,
+                value,
                 translated_value,
-            } => Self::Information { translated_value },
+            } => Self::Information {
+                value,
+                translated_value,
+            },
             Setting::ImportString {
                 confirmation_message,
             } => Self::ImportString {
@@ -350,9 +415,16 @@ enum Dialog {
     ModifiableSelectAdd(SettingId, String),
     ModifiableSelectRemove(SettingId, Cow<'static, str>),
     ImportStringConfirm(SettingId, String),
+    PowerOffConfirm,
 }
 
-enum CustomCategory {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Page {
+    Dashboard,
+    AllSettings,
+    Category(CategoryId),
+    /// the colors of the light effect
+    LightColors,
     QuickPresets,
     LegacyEqualizerMigration,
 }
@@ -396,16 +468,6 @@ impl DeviceSettingsModel {
         quick_presets_handler: QuickPresetsHandler,
         config_dir: PathBuf,
     ) -> (Self, Task<Message>) {
-        let mut nav_model = nav_bar::Model::default();
-        for category in device.categories() {
-            nav_model.insert().text(category.translate()).data(category);
-        }
-        nav_model
-            .insert()
-            .text(fl!("quick-presets"))
-            .data(CustomCategory::QuickPresets);
-        nav_model.activate_position(0);
-
         // watch will close when we drop the device, so this will clean itself up
         let mut watch = device.0.watch_for_changes();
         let stream = cosmic::iced::stream::channel(1, async move |mut output| {
@@ -443,7 +505,7 @@ impl DeviceSettingsModel {
         let mut model = Self {
             throttle: throttle::Throttle::new(device.0.clone()),
             device,
-            nav_model,
+            pages: Vec::new(),
             settings_order: Vec::new(),
             settings: HashMap::new(),
             dialog: None,
@@ -451,6 +513,14 @@ impl DeviceSettingsModel {
             quick_presets_model,
             key_binds: key_binds(),
             open_color_picker: None,
+            started: Instant::now(),
+            picked_colors: BTreeSet::from([0]),
+            hue: 0.0,
+            play_presses: 0,
+            held_effect: None,
+            effect_press: 0,
+            effect_colors: HashMap::new(),
+            equalizer: None,
         };
         let task = Task::batch([
             model.refresh(),
@@ -480,57 +550,99 @@ impl DeviceSettingsModel {
         })
     }
 
-    pub fn on_nav_select(&mut self, id: nav_bar::Id) -> Task<Message> {
-        self.nav_model.activate(id);
-        self.refresh()
+    #[cfg(target_os = "macos")]
+    pub fn device(&self) -> DebugOpenSCQ30Device {
+        self.device.clone()
     }
 
     fn refresh(&mut self) -> Task<Message> {
         Task::batch([self.refresh_settings()])
     }
 
+    fn page(&self) -> Page {
+        self.pages.last().copied().unwrap_or(Page::Dashboard)
+    }
+
+    pub fn is_on_dashboard(&self) -> bool {
+        self.page() == Page::Dashboard
+    }
+
+    /// Returns None if there is no page to go back to, so the device should be left
+    pub fn go_back(&mut self) -> Option<Task<Message>> {
+        self.pages.pop()?;
+        Some(self.refresh())
+    }
+
+    fn open_page(&mut self, page: Page) -> Task<Message> {
+        self.pages.push(page);
+        self.refresh()
+    }
+
+    /// The settings of a category that are not already on the dashboard
+    fn page_settings(&self, category_id: CategoryId) -> Vec<SettingId> {
+        let mut ids = self.device.settings_in_category(&category_id);
+        // import and export are part of the equalizer's page
+        if category_id == CategoryId::Equalizer {
+            ids.extend(
+                self.device
+                    .settings_in_category(&CategoryId::EqualizerImportExport),
+            );
+        }
+        ids.retain(|id| !dashboard::is_dashboard_control(*id));
+        ids
+    }
+
     fn refresh_settings(&mut self) -> Task<Message> {
-        if let Some(category_id) = self.nav_model.active_data::<CategoryId>() {
-            let mut settings_order = self.device.settings_in_category(category_id);
-            let settings = settings_order
-                .iter()
-                .copied()
-                .flat_map(|setting_id| {
-                    self.throttle
-                        .setting(&setting_id)
-                        .map(|value| (setting_id, value))
-                })
-                .collect::<HashMap<SettingId, Setting>>();
+        let mut settings_order = match self.page() {
+            Page::Dashboard | Page::LightColors => dashboard::setting_ids().collect(),
+            Page::Category(category_id) => self.page_settings(category_id),
+            _ => return Task::none(),
+        };
+        let settings = settings_order
+            .iter()
+            .copied()
+            .flat_map(|setting_id| {
+                self.throttle
+                    .setting(&setting_id)
+                    .map(|value| (setting_id, value))
+            })
+            .collect::<HashMap<SettingId, Setting>>();
 
-            // remove setting ids that are currently unavailable from the ordering
-            settings_order.retain(|setting_id| settings.contains_key(setting_id));
-            self.settings_order = settings_order;
+        // remove setting ids that are currently unavailable from the ordering
+        settings_order.retain(|setting_id| settings.contains_key(setting_id));
+        self.settings_order = settings_order;
 
-            // remove setting ui state for settings that no longer exist
-            self.settings
-                .retain(|setting_id, _| settings.contains_key(setting_id));
+        // remove setting ui state for settings that no longer exist
+        self.settings
+            .retain(|setting_id, _| settings.contains_key(setting_id));
 
-            // update existing setting ui state, or add new state for newly introduced settings
-            for (setting_id, setting) in settings.into_iter() {
-                match self.settings.entry(setting_id) {
-                    hash_map::Entry::Occupied(mut occupied_entry) => {
-                        occupied_entry.get_mut().variant_state.update(setting);
-                    }
-                    hash_map::Entry::Vacant(vacant_entry) => {
-                        vacant_entry.insert(SettingUiState {
-                            setting_id,
-                            translated_name: setting_id.translate(),
-                            variant_state: setting.into(),
-                        });
-                    }
+        self.equalizer = self
+            .throttle
+            .setting(&SettingId::VolumeAdjustments)
+            .and_then(|setting| match setting {
+                Setting::Equalizer { setting, value, .. } => {
+                    Some((setting.min, setting.max, value))
+                }
+                _ => None,
+            });
+
+        // update existing setting ui state, or add new state for newly introduced settings
+        for (setting_id, setting) in settings.into_iter() {
+            match self.settings.entry(setting_id) {
+                hash_map::Entry::Occupied(mut occupied_entry) => {
+                    occupied_entry.get_mut().variant_state.update(setting);
+                }
+                hash_map::Entry::Vacant(vacant_entry) => {
+                    vacant_entry.insert(SettingUiState {
+                        setting_id,
+                        translated_name: setting_id.translate(),
+                        variant_state: setting.into(),
+                    });
                 }
             }
         }
+        self.remember_effect_colors();
         Task::none()
-    }
-
-    pub fn nav_model(&self) -> Option<&nav_bar::Model> {
-        Some(&self.nav_model)
     }
 
     pub fn dialog(&self) -> Option<Element<'_, Message>> {
@@ -598,30 +710,72 @@ impl DeviceSettingsModel {
                             widget::button::text(fl!("cancel")).on_press(Message::CancelDialog),
                         )
                         .into(),
+                    Dialog::PowerOffConfirm => widget::dialog()
+                        .title(SettingId::PowerOff.translate())
+                        .body(fl!("prompt-power-off"))
+                        .primary_action(
+                            widget::button::destructive(SettingId::PowerOff.translate())
+                                .on_press(Message::ConfirmPowerOff),
+                        )
+                        .secondary_action(
+                            widget::button::text(fl!("cancel")).on_press(Message::CancelDialog),
+                        )
+                        .into(),
                 })
             })
     }
 
     pub fn view(&self) -> Element<'_, Message> {
-        if let Some(custom_category) = self.nav_model.active_data::<CustomCategory>() {
-            match custom_category {
-                CustomCategory::QuickPresets => self.quick_presets_model.view().map(Into::into),
-                CustomCategory::LegacyEqualizerMigration => {
-                    if let Some(model) = &self.legacy_equalizer_migration {
-                        model.view().map(Message::LegacyMigration)
-                    } else {
-                        widget::text("unreachable").into()
-                    }
-                }
-            }
-        } else if let Some(category_id) = self.nav_model.active_data::<CategoryId>() {
-            self.view_settings(category_id)
-        } else {
-            widget::space().into()
+        match self.page() {
+            Page::Dashboard => self.view_dashboard(),
+            Page::AllSettings => self.view_all_settings(),
+            Page::Category(category_id) => self.view_settings(category_id),
+            Page::LightColors => self.view_light_colors(),
+            Page::QuickPresets => self.quick_presets_model.view().map(Into::into),
+            Page::LegacyEqualizerMigration => match &self.legacy_equalizer_migration {
+                Some(model) => model.view().map(Message::LegacyMigration),
+                None => widget::space().into(),
+            },
         }
     }
 
-    fn view_settings<'a>(&'a self, category_id: &'a CategoryId) -> Element<'a, Message> {
+    /// Everything that the dashboard neither shows nor has a card leading to
+    fn view_all_settings(&self) -> Element<'_, Message> {
+        let categories = self
+            .device
+            .categories()
+            .into_iter()
+            .filter(|category| {
+                *category != CategoryId::EqualizerImportExport
+                    && !self.has_card(*category)
+                    && !self.page_settings(*category).is_empty()
+            })
+            .map(|category| (category.translate(), Page::Category(category)));
+        let entries = categories
+            .chain([(fl!("quick-presets"), Page::QuickPresets)])
+            .chain(self.legacy_equalizer_migration.as_ref().map(|_| {
+                (
+                    fl!("legacy-equalizer-profile-migration"),
+                    Page::LegacyEqualizerMigration,
+                )
+            }));
+
+        let mut section = widget::settings::section().title(fl!("all-settings"));
+        for (name, page) in entries {
+            section = section.add(
+                widget::list::button(widget::settings::item(
+                    name,
+                    widget::icon::from_name("go-next-symbolic").size(16).icon(),
+                ))
+                .on_press(Message::OpenPage(page)),
+            );
+        }
+        widget::scrollable(widget::container(section).padding([0, 16, 16, 16]))
+            .height(Length::Fill)
+            .into()
+    }
+
+    fn view_settings(&self, category_id: CategoryId) -> Element<'_, Message> {
         let mut section = widget::settings::section().title(category_id.translate());
         for setting_id in &self.settings_order {
             let Some(setting_ui_state) = self.settings.get(setting_id) else {
@@ -644,7 +798,9 @@ impl DeviceSettingsModel {
             }
         }
 
-        widget::scrollable(section).into()
+        widget::scrollable(widget::container(section).padding([0, 16, 16, 16]))
+            .height(Length::Fill)
+            .into()
     }
 
     fn view_setting<'a>(&'a self, setting: &'a SettingUiState) -> SettingDisplayKind<'a, Message> {
@@ -728,24 +884,19 @@ impl DeviceSettingsModel {
                 value,
             } => {
                 if !read_only {
-                    controls::horizontal_equalizer(setting, value, move |index, value| {
+                    controls::equalizer(setting, value, move |index, value| {
                         Message::SetEqualizerBand(setting_id, index, value)
                     })
                     .into()
                 } else {
-                    // TODO reuse EqualizerLine so that the canvas cache is in effect
-                    Element::from(
-                        widget::canvas(equalizer_line::EqualizerLine::new(
-                            setting.min,
-                            setting.max,
-                            value.to_vec(),
-                        ))
-                        .width(Length::Fill),
-                    )
-                    .into()
+                    equalizer_line::EqualizerLine::new(setting.min, setting.max, value.to_vec())
+                        .view(120.0)
+                        .into()
                 }
             }
-            SettingVariantUiState::Information { translated_value } => controls::information(
+            SettingVariantUiState::Information {
+                translated_value, ..
+            } => controls::information(
                 translated_name,
                 Cow::Borrowed(translated_value),
                 Message::CopyToClipboard(translated_value.to_owned()),
@@ -823,10 +974,7 @@ impl DeviceSettingsModel {
     }
 
     pub fn context_drawer(&self) -> Option<ContextDrawer<'_, Message>> {
-        if matches!(
-            self.nav_model.active_data(),
-            Some(CustomCategory::QuickPresets)
-        ) {
+        if self.page() == Page::QuickPresets {
             self.quick_presets_model
                 .context_drawer()
                 .map(|context_drawer| context_drawer.map(Into::into))
@@ -1050,11 +1198,6 @@ impl DeviceSettingsModel {
             }
             Message::AddLegacyEqualizerMigrationPage(profiles) => {
                 self.legacy_equalizer_migration = Some(LegacyMigrationModel::new(profiles));
-                self.nav_model
-                    .insert()
-                    .text(fl!("legacy-equalizer-profile-migration"))
-                    .data(CustomCategory::LegacyEqualizerMigration);
-
                 Action::None
             }
             Message::None => Action::None,
@@ -1119,6 +1262,100 @@ impl DeviceSettingsModel {
                 throttle::Action::None => Action::None,
             },
             Message::Disconnect => Action::Disconnect,
+            Message::Tick => Action::None,
+            Message::OpenPage(page) => Action::Task(self.open_page(page)),
+            Message::ToggleColorSlot(index) => {
+                // at least one color always stays picked
+                if !self.picked_colors.remove(&index) || self.picked_colors.is_empty() {
+                    self.picked_colors.insert(index);
+                }
+                Action::None
+            }
+            Message::SelectAllColors => {
+                self.picked_colors = (0..6).collect();
+                Action::None
+            }
+            Message::SetColors(color) => self.set_colors(color),
+            Message::DragHue(hue) => {
+                self.hue = hue;
+                Action::None
+            }
+            Message::ReleaseHue => {
+                let color =
+                    cosmic::iced::Color::from(cosmic::cosmic_theme::palette::Srgb::from_color(
+                        cosmic::cosmic_theme::palette::Hsv::new(self.hue, 1.0, 1.0),
+                    ));
+                self.set_colors(color)
+            }
+            Message::AskPowerOff => {
+                self.dialog = Some(Dialog::PowerOffConfirm);
+                Action::None
+            }
+            Message::ConfirmPowerOff => {
+                self.dialog = None;
+                self.set_setting(SettingId::PowerOff, true.into())
+            }
+            Message::Media(key) => press_media_key(key),
+            Message::PressPlay => {
+                self.play_presses += 1;
+                let presses = self.play_presses;
+                // wait for another press before acting
+                Action::Task(after(
+                    Duration::from_millis(350),
+                    Message::PlayPressesDone(presses),
+                ))
+            }
+            Message::PlayPressesDone(presses) if presses == self.play_presses => {
+                self.play_presses = 0;
+                press_media_key(MediaKey::for_presses(presses))
+            }
+            Message::PlayPressesDone(_) => Action::None,
+            Message::PressEffect(effect) => {
+                self.held_effect = Some(effect);
+                self.effect_press += 1;
+                Action::Task(after(
+                    Duration::from_millis(500),
+                    Message::HoldEffect(self.effect_press),
+                ))
+            }
+            Message::ReleaseEffect(effect) => {
+                if self.held_effect.take().as_ref() == Some(&effect) {
+                    self.select_effect(effect)
+                } else {
+                    Action::None
+                }
+            }
+            Message::LeaveEffect => {
+                self.held_effect = None;
+                Action::None
+            }
+            Message::HoldEffect(press) if press == self.effect_press => {
+                match self.held_effect.take() {
+                    Some(effect) => self.edit_effect(effect),
+                    None => Action::None,
+                }
+            }
+            Message::HoldEffect(_) => Action::None,
+            Message::EditEffect(effect) => self.edit_effect(effect),
+        }
+    }
+
+    fn select_effect(&mut self, effect: String) -> Action {
+        self.set_setting(SettingId::LightsMode, Cow::<str>::Owned(effect).into())
+    }
+
+    /// Switches to the effect and shows its colors
+    fn edit_effect(&mut self, effect: String) -> Action {
+        // the rainbow has no colors to change
+        let has_colors = effect != "Rainbow";
+        let select = self.select_effect(effect);
+        if !has_colors {
+            return select;
+        }
+        let open = self.open_page(Page::LightColors);
+        match select {
+            Action::Task(task) => Action::Task(Task::batch([task, open])),
+            _ => Action::Task(open),
         }
     }
 
@@ -1201,6 +1438,21 @@ impl DeviceSettingsModel {
             }
             None => Action::Task(task),
         }
+    }
+
+    fn set_colors(&mut self, color: cosmic::iced::Color) -> Action {
+        let changes = self.color_changes(color);
+        let device = self.device.clone();
+        Action::Task(
+            Task::future(async move {
+                device
+                    .set_setting_values(changes)
+                    .await
+                    .map_err(handle_soft_error!())?;
+                Ok(Message::RefreshSettings)
+            })
+            .map(coalesce_result),
+        )
     }
 
     fn set_setting(&mut self, setting_id: SettingId, value: Value) -> Action {

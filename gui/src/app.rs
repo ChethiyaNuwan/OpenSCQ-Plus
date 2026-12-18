@@ -6,26 +6,28 @@ use std::{
     path::PathBuf,
     str::FromStr,
     sync::Arc,
+    time::Duration,
 };
 
 use cosmic::{
     Application, ApplicationExt, Apply, Task,
     app::{Core, context_drawer::ContextDrawer},
-    iced::{Length, alignment, event, keyboard},
-    widget::{self, menu::KeyBind, nav_bar},
+    iced::{Color, Length, Subscription, alignment, event, keyboard},
+    widget::{self, menu::KeyBind},
 };
 use i18n_embed::unic_langid::LanguageIdentifier;
 use macaddr::MacAddr6;
 use openscq30_i18n::Translate;
-use openscq30_lib::{OpenSCQ30Session, device::OpenSCQ30Device, storage::PairedDevice};
-use strum::VariantArray;
+use openscq30_lib::{
+    OpenSCQ30Session, device::OpenSCQ30Device, settings::SettingId, storage::PairedDevice,
+};
 use tokio::{select, sync::Semaphore};
 
 use crate::{
     add_device::{self, AddDeviceModel},
-    config::{AppTheme, Config},
+    config::Config,
     device_selection::{self, DeviceSelectionModel},
-    device_settings, fl,
+    device_settings, fl, stage,
     utils::coalesce_result,
 };
 
@@ -41,7 +43,15 @@ pub struct AppModel {
     context_drawer_screen: Option<ContextDrawerScreen>,
     available_language_names: Vec<Cow<'static, str>>,
     available_languages: Vec<Option<LanguageIdentifier>>,
-    theme_names: Vec<String>,
+    accent: Color,
+    /// the device that stays connected while the device list is shown
+    parked: Option<Box<device_settings::DeviceSettingsModel>>,
+    /// address of the device that is connected or being connected to
+    connected_address: Option<MacAddr6>,
+    #[cfg(target_os = "macos")]
+    menu_bar: Option<crate::menu_bar::MenuBar>,
+    #[cfg(windows)]
+    tray: Option<crate::tray::Tray>,
     key_binds: HashMap<KeyBind, KeyBindAction>,
 }
 
@@ -67,6 +77,16 @@ pub enum Message {
     AddDeviceScreen(add_device::Message),
     DeviceSettingsScreen(device_settings::Message),
     CloseDialog,
+    #[cfg(target_os = "macos")]
+    StartMenuBar(tokio::runtime::Handle),
+    #[cfg(target_os = "macos")]
+    MenuBar(crate::menu_bar::Command),
+    #[cfg(target_os = "macos")]
+    HideWindow,
+    #[cfg(windows)]
+    Tray(crate::tray::Message),
+    #[cfg(windows)]
+    Quit,
     RemovePairedDevice(MacAddr6),
     BackToDeviceSelection,
     ActivateConnectToDeviceScreen(DebugOpenSCQ30Device),
@@ -82,7 +102,6 @@ pub enum Message {
     ToggleSettings,
     None,
     SetPreferredLanguage(usize),
-    SetTheme(usize),
     KeyPressed {
         modifiers: keyboard::Modifiers,
         key: keyboard::Key,
@@ -164,12 +183,16 @@ impl Application for AppModel {
 
     fn init(core: Core, flags: Self::Flags) -> (Self, cosmic::app::Task<Self::Message>) {
         let about = widget::about::About::default()
-            .name(fl!("openscq30"))
+            .name(stage::APP_NAME)
             .icon(crate::icons::openscq30())
             .version(env!("CARGO_PKG_VERSION"))
             .author(env!("CARGO_PKG_AUTHORS"))
             .license(env!("CARGO_PKG_LICENSE"))
-            .links([(env!("CARGO_PKG_REPOSITORY"), env!("CARGO_PKG_REPOSITORY"))]);
+            .comments("Based on OpenSCQ30. Not affiliated with Anker or Soundcore.")
+            .links([
+                ("OpenSCQ+", "https://github.com/ChethiyaNuwan/OpenSCQ-Plus"),
+                ("OpenSCQ30", env!("CARGO_PKG_REPOSITORY")),
+            ]);
 
         let session = Arc::new(
             futures::executor::block_on(OpenSCQ30Session::new(
@@ -197,13 +220,31 @@ impl Application for AppModel {
             context_drawer_screen: None,
             available_language_names,
             available_languages,
-            theme_names: AppTheme::VARIANTS
-                .iter()
-                .map(|theme| theme.translate())
-                .collect(),
+            accent: stage::AMBER,
+            parked: None,
+            connected_address: None,
+            #[cfg(target_os = "macos")]
+            menu_bar: None,
+            #[cfg(windows)]
+            tray: None,
             key_binds: key_binds(),
         };
         let command = app.update_title();
+        #[cfg(target_os = "macos")]
+        let command = Task::batch([
+            command,
+            Task::future(async {
+                cosmic::Action::App(Message::StartMenuBar(tokio::runtime::Handle::current()))
+            }),
+        ]);
+        // the icon has to be made once the event loop is running
+        #[cfg(windows)]
+        let command = Task::batch([
+            command,
+            Task::done(cosmic::Action::App(Message::Tray(
+                crate::tray::Message::Start,
+            ))),
+        ]);
         (
             app,
             cosmic::Task::batch([
@@ -214,7 +255,7 @@ impl Application for AppModel {
     }
 
     fn subscription(&self) -> cosmic::iced::Subscription<Self::Message> {
-        event::listen_with(|event, status, _window_id| match event {
+        let keys = event::listen_with(|event, status, _window_id| match event {
             event::Event::Keyboard(cosmic::iced::keyboard::Event::KeyPressed {
                 modifiers,
                 key,
@@ -228,46 +269,136 @@ impl Application for AppModel {
                 })
             }
             _ => None,
-        })
-    }
-
-    fn nav_model(&self) -> Option<&nav_bar::Model> {
-        match &self.screen {
-            Screen::DeviceSettings(model) => model.nav_model(),
+        });
+        #[cfg(target_os = "macos")]
+        let keys = Subscription::batch([
+            keys,
+            event::listen_with(|event, _status, _window_id| {
+                matches!(
+                    event,
+                    event::Event::Window(cosmic::iced::window::Event::CloseRequested)
+                )
+                .then_some(Message::HideWindow)
+            }),
+        ]);
+        #[cfg(windows)]
+        let keys = Subscription::batch([
+            keys,
+            event::listen_with(|event, _status, id| {
+                use crate::tray::Message as Tray;
+                use cosmic::iced::window::Event;
+                match event {
+                    event::Event::Window(Event::CloseRequested) => {
+                        Some(Message::Tray(Tray::CloseRequested(id)))
+                    }
+                    event::Event::Window(Event::Unfocused) => {
+                        Some(Message::Tray(Tray::Unfocused(id)))
+                    }
+                    _ => None,
+                }
+            }),
+        ]);
+        #[cfg(target_os = "macos")]
+        let hidden = crate::menu_bar::is_app_hidden();
+        #[cfg(windows)]
+        let hidden = self.tray.as_ref().is_some_and(crate::tray::Tray::is_hidden);
+        #[cfg(not(any(target_os = "macos", windows)))]
+        let hidden = false;
+        // the small window shows the device even while the main one is on another screen
+        #[cfg(windows)]
+        let shown = self.device_model();
+        #[cfg(not(windows))]
+        let shown = match &self.screen {
+            Screen::DeviceSettings(model) => Some(model),
             _ => None,
+        };
+        match shown {
+            // nothing needs to move while nobody can see it
+            Some(model) if model.is_animating() && !hidden => Subscription::batch([
+                keys,
+                cosmic::iced::time::every(Duration::from_millis(33))
+                    .map(|_| Message::DeviceSettingsScreen(device_settings::Message::Tick)),
+            ]),
+            _ => keys,
         }
     }
 
-    fn on_nav_select(&mut self, id: nav_bar::Id) -> cosmic::app::Task<Self::Message> {
-        match &mut self.screen {
-            Screen::DeviceSettings(model) => model
-                .on_nav_select(id)
-                .map(Message::DeviceSettingsScreen)
-                .map(Into::into),
-            _ => unreachable!("no nav bar is shown, so selecting an item is impossible"),
+    /// The close button of the window leaves the app running in the menu bar
+    #[cfg(target_os = "macos")]
+    fn on_app_exit(&mut self) -> Option<Self::Message> {
+        self.menu_bar.is_some().then_some(Message::HideWindow)
+    }
+
+    /// The close button of the window leaves the app next to the clock
+    #[cfg(windows)]
+    fn on_app_exit(&mut self) -> Option<Self::Message> {
+        self.tray
+            .is_some()
+            .then_some(Message::Tray(crate::tray::Message::CloseMain))
+    }
+
+    #[cfg(windows)]
+    fn view_window(&self, id: cosmic::iced::window::Id) -> cosmic::Element<'_, Self::Message> {
+        if self.tray.as_ref().is_some_and(|tray| tray.is_panel(id)) {
+            crate::tray::panel(self.device_model())
+        } else {
+            widget::space().into()
         }
     }
 
     fn header_start(&self) -> Vec<cosmic::Element<'_, Self::Message>> {
-        match self.screen {
-            Screen::DeviceSelection(_) => Vec::new(),
-            _ => vec![
-                widget::button::icon(widget::icon::from_name("go-previous-symbolic"))
-                    .on_press(Message::BackToDeviceSelection)
-                    .into(),
-            ],
+        let title = |text: String| widget::text::title4(text).into();
+        let back = || {
+            widget::button::icon(widget::icon::from_name("go-previous-symbolic"))
+                .on_press(Message::BackToDeviceSelection)
+                .into()
+        };
+        match &self.screen {
+            Screen::DeviceSelection(_) => vec![title(stage::APP_NAME.to_owned())],
+            Screen::DeviceSettings(model) => vec![back(), title(model.model_name())],
+            _ => vec![back()],
         }
     }
 
     fn header_end(&self) -> Vec<cosmic::Element<'_, Self::Message>> {
-        vec![
-            widget::button::icon(widget::icon::from_name("preferences-system-symbolic"))
-                .on_press(Message::ToggleSettings)
-                .into(),
-            widget::button::icon(widget::icon::from_name("help-about-symbolic"))
-                .on_press(Message::ToggleAbout)
-                .into(),
-        ]
+        match &self.screen {
+            // the gear on a device leads to the rest of its settings, not to the app's
+            Screen::DeviceSettings(model) if model.is_on_dashboard() => {
+                let mut buttons = Vec::new();
+                if model.can_power_off() {
+                    buttons.push(
+                        widget::tooltip(
+                            widget::button::icon(widget::icon::from_name(
+                                "system-shutdown-symbolic",
+                            ))
+                            .on_press(Message::DeviceSettingsScreen(
+                                device_settings::Message::AskPowerOff,
+                            )),
+                            widget::text::body(SettingId::PowerOff.translate()),
+                            widget::tooltip::Position::Bottom,
+                        )
+                        .into(),
+                    );
+                }
+                buttons.push(
+                    widget::button::icon(widget::icon::from_name("preferences-system-symbolic"))
+                        .on_press(Message::DeviceSettingsScreen(
+                            device_settings::Message::OpenPage(device_settings::Page::AllSettings),
+                        ))
+                        .into(),
+                );
+                buttons
+            }
+            Screen::DeviceSettings(_) => Vec::new(),
+            _ => vec![
+                widget::button::icon(widget::icon::from_name("preferences-system-symbolic"))
+                    .on_press(Message::ToggleSettings)
+                    .into(),
+                widget::button::icon(widget::icon::from_name("help-about-symbolic"))
+                    .on_press(Message::ToggleAbout)
+                    .into(),
+            ],
+        }
     }
 
     fn view(&self) -> cosmic::Element<'_, Self::Message> {
@@ -280,7 +411,7 @@ impl Application for AppModel {
             .push(match &self.screen {
                 Screen::DeviceSelection(device_selection_model) => cosmic::Element::from(
                     device_selection_model
-                        .view()
+                        .view(self.connected())
                         .map(Message::DeviceSelectionScreen),
                 ),
                 Screen::AddDevice(add_device_model) => {
@@ -296,7 +427,12 @@ impl Application for AppModel {
 
     fn dialog(&self) -> Option<cosmic::Element<'_, Self::Message>> {
         let dialog = match &self.screen {
-            Screen::DeviceSelection(_device_selection_model) => None,
+            // asking whether to turn off the connected device from the list
+            Screen::DeviceSelection(_) => self
+                .parked
+                .as_ref()
+                .and_then(|model| model.dialog())
+                .map(|e| e.map(Message::DeviceSettingsScreen)),
             Screen::AddDevice(_add_device_model) => None,
             Screen::Connecting { .. } => None,
             Screen::DeviceSettings(device_settings_model) => device_settings_model
@@ -359,15 +495,6 @@ impl Application for AppModel {
                                     ),
                                     Message::SetPreferredLanguage,
                                 )),
-                            widget::settings::item::builder(fl!("theme")).flex_control(
-                                widget::dropdown(
-                                    &self.theme_names,
-                                    AppTheme::VARIANTS
-                                        .iter()
-                                        .position(|theme| *theme == self.config.get().theme),
-                                    Message::SetTheme,
-                                )
-                            ),
                         ],
                         Message::CloseContextDrawer,
                     )
@@ -387,6 +514,21 @@ impl Application for AppModel {
     }
 
     fn update(&mut self, message: Self::Message) -> cosmic::app::Task<Self::Message> {
+        let task = self.handle_message(message);
+        #[cfg(target_os = "macos")]
+        if let Some(menu_bar) = &self.menu_bar {
+            let model = match &self.screen {
+                Screen::DeviceSettings(model) => Some(model),
+                _ => self.parked.as_deref(),
+            };
+            menu_bar.set_device(model.map(|model| model.device().0.clone()));
+        }
+        Task::batch([task, self.follow_accent()])
+    }
+}
+
+impl AppModel {
+    fn handle_message(&mut self, message: Message) -> cosmic::app::Task<Message> {
         match message {
             Message::None => (),
             Message::KeyPressed {
@@ -437,6 +579,15 @@ impl Application for AppModel {
                 if let Screen::DeviceSelection(ref mut screen) = self.screen {
                     match screen.update(message) {
                         device_selection::Action::ConnectToDevice(paired_device) => {
+                            if self.connected_address == Some(paired_device.mac_address)
+                                && let Some(model) = self.parked.take()
+                            {
+                                self.screen = Screen::DeviceSettings(*model);
+                                return Task::none();
+                            }
+                            // only one device is connected at a time
+                            self.parked = None;
+                            self.connected_address = Some(paired_device.mac_address);
                             let session = self.session.clone();
                             let canceled = Arc::new(Semaphore::new(0));
                             self.screen = Screen::Connecting {
@@ -474,6 +625,15 @@ impl Application for AppModel {
                         device_selection::Action::AddDevice => {
                             self.screen =
                                 Screen::AddDevice(AddDeviceModel::new(self.session.clone()));
+                        }
+                        device_selection::Action::Disconnect => self.parked = None,
+                        device_selection::Action::PowerOff => {
+                            return Task::done(
+                                Message::DeviceSettingsScreen(
+                                    device_settings::Message::AskPowerOff,
+                                )
+                                .into(),
+                            );
                         }
                         device_selection::Action::None => (),
                         device_selection::Action::Warning(message) => {
@@ -514,6 +674,15 @@ impl Application for AppModel {
             Message::DeviceSettingsScreen(message) => {
                 let maybe_action = if let Screen::DeviceSettings(ref mut screen) = self.screen {
                     Some(screen.update(message))
+                } else if let Some(model) = &mut self.parked {
+                    // a disconnected device that isn't shown only has to be taken off the list
+                    match model.update(message) {
+                        device_settings::Action::Disconnect => {
+                            self.parked = None;
+                            None
+                        }
+                        action => Some(action),
+                    }
                 } else {
                     None
                 };
@@ -522,7 +691,33 @@ impl Application for AppModel {
                 }
             }
             Message::CloseDialog => self.dialog_page = None,
+            #[cfg(target_os = "macos")]
+            Message::StartMenuBar(runtime) => {
+                let (commands, receiver) = tokio::sync::mpsc::unbounded_channel();
+                self.menu_bar = crate::menu_bar::MenuBar::new(runtime, commands);
+                return Task::stream(futures::stream::unfold(receiver, async |mut receiver| {
+                    let command = receiver.recv().await?;
+                    Some((cosmic::Action::App(Message::MenuBar(command)), receiver))
+                }));
+            }
+            #[cfg(target_os = "macos")]
+            Message::MenuBar(command) => match command {
+                crate::menu_bar::Command::Open => crate::menu_bar::show_app(),
+                crate::menu_bar::Command::Quit => return cosmic::iced::exit(),
+                crate::menu_bar::Command::MediaNotAllowed => {
+                    return Task::done(Message::Warning(fl!("media-not-allowed")).into());
+                }
+            },
+            #[cfg(target_os = "macos")]
+            Message::HideWindow => crate::menu_bar::hide_app(),
+            #[cfg(windows)]
+            Message::Quit => return cosmic::iced::exit(),
+            #[cfg(windows)]
+            Message::Tray(message) => return self.handle_tray(message),
             Message::RemovePairedDevice(mac_address) => {
+                if self.connected_address == Some(mac_address) {
+                    self.parked = None;
+                }
                 let database = self.session.clone();
                 return Task::future(async move {
                     database
@@ -544,8 +739,19 @@ impl Application for AppModel {
                 }
             }
             Message::BackToDeviceSelection => {
+                self.context_drawer_screen = None;
+                if let Screen::DeviceSettings(model) = &mut self.screen
+                    && let Some(task) = model.go_back()
+                {
+                    return task.map(Message::DeviceSettingsScreen).map(Into::into);
+                }
                 let (model, task) = DeviceSelectionModel::new(self.session.clone());
-                self.screen = Screen::DeviceSelection(model);
+                // the device stays connected, like in the Android app
+                if let Screen::DeviceSettings(connected) =
+                    std::mem::replace(&mut self.screen, Screen::DeviceSelection(model))
+                {
+                    self.parked = Some(Box::new(connected));
+                }
                 return task.map(Message::DeviceSelectionScreen).map(Into::into);
             }
             Message::CancelConnectToDevice => {
@@ -610,42 +816,74 @@ impl Application for AppModel {
                 })
                 .map(Into::into);
             }
-            Message::SetTheme(theme_index) => {
-                let result_receiver = self.config.modify(|inner| {
-                    inner.theme = AppTheme::VARIANTS[theme_index];
-                });
-
-                return Task::batch([
-                    self.apply_theme(),
-                    Task::future(async move {
-                        if let Err(err) = result_receiver.await.unwrap() {
-                            tracing::error!("error writing to config file: {err:?}");
-                            Message::Warning(err.to_string())
-                        } else {
-                            Message::None
-                        }
-                    })
-                    .map(Into::into),
-                ]);
-            }
         }
         Task::none()
     }
 }
 
 impl AppModel {
-    fn apply_theme(&self) -> cosmic::app::Task<Message> {
-        cosmic::command::set_theme(match self.config.get().theme {
-            AppTheme::System => self.core.system_theme().clone(),
-            AppTheme::Light => cosmic::Theme::light(),
-            AppTheme::Dark => cosmic::Theme::dark(),
+    /// The device that the list shows as connected
+    fn connected(&self) -> Option<device_selection::Connected<'_>> {
+        Some(device_selection::Connected {
+            address: self.connected_address?,
+            model: self.parked.as_deref()?,
         })
+    }
+
+    /// Recolors the app when the lights of the shown device change
+    fn follow_accent(&mut self) -> cosmic::app::Task<Message> {
+        let accent = match &self.screen {
+            Screen::DeviceSettings(model) => model.accent(),
+            _ => stage::AMBER,
+        };
+        if accent == self.accent {
+            return Task::none();
+        }
+        self.accent = accent;
+        cosmic::command::set_theme(stage::theme(accent))
+    }
+
+    /// The connected device, whether or not it is the screen being shown
+    #[cfg(windows)]
+    fn device_model(&self) -> Option<&device_settings::DeviceSettingsModel> {
+        match &self.screen {
+            Screen::DeviceSettings(model) => Some(model),
+            _ => self.parked.as_deref(),
+        }
+    }
+
+    #[cfg(windows)]
+    fn handle_tray(&mut self, message: crate::tray::Message) -> cosmic::app::Task<Message> {
+        use crate::tray;
+
+        let main_window = self.core.main_window_id();
+        match (&mut self.tray, message) {
+            (None, tray::Message::Start) => {
+                let (clicks, receiver) = tokio::sync::mpsc::unbounded_channel();
+                match tray::Tray::new(clicks) {
+                    Ok(tray) => self.tray = Some(tray),
+                    Err(err) => tracing::error!("failed to add the tray icon: {err:?}"),
+                }
+                Task::stream(futures::stream::unfold(receiver, async |mut receiver| {
+                    receiver.recv().await?;
+                    let clicked = Message::Tray(tray::Message::Clicked);
+                    Some((cosmic::Action::App(clicked), receiver))
+                }))
+            }
+            (Some(tray), message) => tray.update(message, main_window),
+            // without an icon to come back from, closing the window has to quit
+            (None, tray::Message::CloseRequested(id)) if Some(id) == main_window => {
+                cosmic::iced::exit()
+            }
+            (None, _) => Task::none(),
+        }
     }
 
     pub fn update_title(&mut self) -> cosmic::app::Task<Message> {
         if let Some(id) = self.core.main_window_id() {
-            self.set_header_title(fl!("openscq30"));
-            self.set_window_title(fl!("openscq30"), id)
+            // the name is written at the start of the header, like in the Android app
+            self.set_header_title(String::new());
+            self.set_window_title(stage::APP_NAME.to_owned(), id)
         } else {
             Task::none()
         }
