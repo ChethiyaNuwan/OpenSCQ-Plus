@@ -1,3 +1,6 @@
+// no terminal window opens with the app on Windows
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 use std::str::FromStr;
 
 use i18n_embed::unic_langid::LanguageIdentifier;
@@ -30,6 +33,12 @@ mod work_area;
 const WINDOW_SIZE: cosmic::iced::Size = cosmic::iced::Size::new(720.0, 860.0);
 
 fn main() -> anyhow::Result<()> {
+    // Logs still reach a terminal the app is started from. This fails, harmlessly, without one.
+    #[cfg(windows)]
+    unsafe {
+        use windows::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
+        _ = AttachConsole(ATTACH_PARENT_PROCESS);
+    }
     tracing_subscriber::fmt()
         .with_file(true)
         .with_line_number(true)
@@ -41,17 +50,6 @@ fn main() -> anyhow::Result<()> {
         )
         .pretty()
         .init();
-    #[cfg(windows)]
-    match is_launched_from_console() {
-        Ok(true) => (),
-        Ok(false) => {
-            if let Err(err) = detach_from_console() {
-                tracing::error!("error detaching from console: {err:?}");
-            }
-        }
-        Err(err) => tracing::error!("error checking if we're attached to a console: {err:?}"),
-    }
-
     let config_dir = dirs::config_dir()
         .expect("failed to find config dir")
         .join("openscq30");
@@ -87,25 +85,4 @@ fn main() -> anyhow::Result<()> {
     cosmic::app::run::<app::AppModel>(cosmic_settings, app::AppFlags { config, config_dir })?;
 
     Ok(())
-}
-
-#[cfg(windows)]
-fn is_launched_from_console() -> anyhow::Result<bool> {
-    use sysinfo::{ProcessRefreshKind, RefreshKind, System};
-
-    let sys = System::new_with_specifics(
-        RefreshKind::nothing().with_processes(ProcessRefreshKind::nothing()),
-    );
-    let parent_process_name = sys
-        .process(sysinfo::get_current_pid().map_err(|err| anyhow::anyhow!("{err}"))?)
-        .and_then(|process| process.parent())
-        .and_then(|parent_pid| sys.process(parent_pid))
-        .map(|parent| parent.name())
-        .ok_or_else(|| anyhow::anyhow!("failed to get parent process name"))?;
-    Ok(!parent_process_name.eq_ignore_ascii_case("explorer.exe"))
-}
-
-#[cfg(windows)]
-fn detach_from_console() -> anyhow::Result<()> {
-    unsafe { windows::Win32::System::Console::FreeConsole().map_err(Into::into) }
 }
