@@ -24,6 +24,10 @@ mod tray;
 mod utils;
 mod warning;
 mod widgets;
+#[cfg(windows)]
+mod work_area;
+
+const WINDOW_SIZE: cosmic::iced::Size = cosmic::iced::Size::new(720.0, 860.0);
 
 fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
@@ -70,9 +74,13 @@ fn main() -> anyhow::Result<()> {
     i18n::init(&requested_languages);
     openscq30_lib::i18n::init(&requested_languages);
 
+    #[cfg(windows)]
+    let window_size = work_area::fit(WINDOW_SIZE);
+    #[cfg(not(windows))]
+    let window_size = WINDOW_SIZE;
     let cosmic_settings = cosmic::app::Settings::default()
         .theme(stage::theme(stage::AMBER))
-        .size(cosmic::iced::Size::new(720.0, 860.0));
+        .size(window_size);
     // closing the window leaves the app in the macOS menu bar or next to the Windows clock
     #[cfg(any(target_os = "macos", windows))]
     let cosmic_settings = cosmic_settings.exit_on_close(false);

@@ -24,6 +24,7 @@ const PANEL: Size = Size::new(360.0, 680.0);
 #[derive(Debug, Clone, Copy)]
 pub enum Message {
     Start,
+    Opened(window::Id),
     Clicked,
     Unfocused(window::Id),
     CloseRequested(window::Id),
@@ -83,7 +84,7 @@ impl Tray {
         main_window: Option<window::Id>,
     ) -> Task<app::Message> {
         match message {
-            Message::Start => Task::none(),
+            Message::Start | Message::Opened(_) => Task::none(),
             Message::Clicked => {
                 let just_closed = self
                     .closed_at

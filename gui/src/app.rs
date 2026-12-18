@@ -288,6 +288,9 @@ impl Application for AppModel {
                 use crate::tray::Message as Tray;
                 use cosmic::iced::window::Event;
                 match event {
+                    event::Event::Window(Event::Opened { .. }) => {
+                        Some(Message::Tray(Tray::Opened(id)))
+                    }
                     event::Event::Window(Event::CloseRequested) => {
                         Some(Message::Tray(Tray::CloseRequested(id)))
                     }
@@ -869,6 +872,12 @@ impl AppModel {
                     let clicked = Message::Tray(tray::Message::Clicked);
                     Some((cosmic::Action::App(clicked), receiver))
                 }))
+            }
+            // Windows opens each window further down than the last, and so below the screen
+            (_, tray::Message::Opened(id)) if Some(id) == main_window => {
+                crate::work_area::centered(crate::WINDOW_SIZE).map_or_else(Task::none, |position| {
+                    cosmic::iced::window::move_to(id, position)
+                })
             }
             (Some(tray), message) => tray.update(message, main_window),
             // without an icon to come back from, closing the window has to quit
