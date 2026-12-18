@@ -9,6 +9,7 @@
 No account, no AI features, no analytics, and no internet permission on Android.
 
 [![Release](https://img.shields.io/github/v/release/Crescentric-Labs/OpenSCQ-Plus?color=4F4BBF)](https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Crescentric-Labs/OpenSCQ-Plus/total?color=4F4BBF)](https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases)
 [![Build](https://github.com/Crescentric-Labs/OpenSCQ-Plus/actions/workflows/build.yml/badge.svg)](https://github.com/Crescentric-Labs/OpenSCQ-Plus/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-4F4BBF)](LICENSE.txt)
 
@@ -16,6 +17,14 @@ No account, no AI features, no analytics, and no internet permission on Android.
 <a href="https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases/latest/download/openscqplus-gui-installer-windows-x86_64.exe"><img src="docs/images/download-windows.svg" width="220" alt="Download for Windows"></a>
 <a href="https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases/latest/download/openscqplus-gui-macos-arm64.dmg"><img src="docs/images/download-macos.svg" width="220" alt="Download for macOS"></a>
 <a href="https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases/latest/download/openscqplus-gui-linux-x86_64"><img src="docs/images/download-linux.svg" width="220" alt="Download for Linux"></a>
+
+Downloads per platform:
+
+[![Android downloads](https://img.shields.io/github/downloads/Crescentric-Labs/OpenSCQ-Plus/openscqplus-android-arm64-v8a.apk?label=Android&displayAssetName=false&color=4F4BBF)](https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases)
+[![Android 32-bit downloads](https://img.shields.io/github/downloads/Crescentric-Labs/OpenSCQ-Plus/openscqplus-android-armeabi-v7a.apk?label=Android%2032-bit&displayAssetName=false&color=4F4BBF)](https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases)
+[![Windows downloads](https://img.shields.io/github/downloads/Crescentric-Labs/OpenSCQ-Plus/openscqplus-gui-installer-windows-x86_64.exe?label=Windows&displayAssetName=false&color=4F4BBF)](https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases)
+[![macOS downloads](https://img.shields.io/github/downloads/Crescentric-Labs/OpenSCQ-Plus/openscqplus-gui-macos-arm64.dmg?label=macOS&displayAssetName=false&color=4F4BBF)](https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases)
+[![Linux downloads](https://img.shields.io/github/downloads/Crescentric-Labs/OpenSCQ-Plus/openscqplus-gui-linux-x86_64?label=Linux&displayAssetName=false&color=4F4BBF)](https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases)
 
 [Older 32-bit Android](https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases/latest/download/openscqplus-android-armeabi-v7a.apk) · [All files and command line builds](https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases)
 
