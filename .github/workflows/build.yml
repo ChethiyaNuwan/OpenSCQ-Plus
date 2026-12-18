@@ -201,6 +201,8 @@ jobs:
       id-token: write
       attestations: write
     strategy:
+      # one failure, often a passing one, shouldn't cancel the others
+      fail-fast: false
       matrix:
         arch: [x86, x86_64, armeabi-v7a, arm64-v8a]
     steps:
@@ -239,8 +241,16 @@ jobs:
             echo "keyPassword=$KEY_PASSWORD"
           } > android/keystore.properties
 
+      # Maven Central sometimes refuses the shared runners for making too many requests
       - name: Build
-        run: just build-android-${{ matrix.arch }}
+        env:
+          ANDROID_ARCH: ${{ matrix.arch }}
+        run: |
+          for attempt in 1 2 3; do
+            just "build-android-$ANDROID_ARCH" && exit 0
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 120)); fi
+          done
+          exit 1
 
       - name: Rename apks
         run: |
