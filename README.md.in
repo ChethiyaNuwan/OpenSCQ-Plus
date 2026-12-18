@@ -8,16 +8,16 @@
 
 No account, no AI features, no analytics, and no internet permission on Android.
 
-[![Release](https://img.shields.io/github/v/release/ChethiyaNuwan/OpenSCQ-Plus?color=4F4BBF)](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest)
-[![Build](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/actions/workflows/build.yml/badge.svg)](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/Crescentric-Labs/OpenSCQ-Plus?color=4F4BBF)](https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases/latest)
+[![Build](https://github.com/Crescentric-Labs/OpenSCQ-Plus/actions/workflows/build.yml/badge.svg)](https://github.com/Crescentric-Labs/OpenSCQ-Plus/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-4F4BBF)](LICENSE.txt)
 
-<a href="https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-android-arm64-v8a.apk"><img src="docs/images/download-android.svg" width="220" alt="Download for Android"></a>
-<a href="https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-gui-installer-windows-x86_64.exe"><img src="docs/images/download-windows.svg" width="220" alt="Download for Windows"></a>
-<a href="https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-gui-macos-arm64.app.zip"><img src="docs/images/download-macos.svg" width="220" alt="Download for macOS"></a>
-<a href="https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-gui-linux-x86_64"><img src="docs/images/download-linux.svg" width="220" alt="Download for Linux"></a>
+<a href="https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases/latest/download/openscqplus-android-arm64-v8a.apk"><img src="docs/images/download-android.svg" width="220" alt="Download for Android"></a>
+<a href="https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases/latest/download/openscqplus-gui-installer-windows-x86_64.exe"><img src="docs/images/download-windows.svg" width="220" alt="Download for Windows"></a>
+<a href="https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases/latest/download/openscqplus-gui-macos-arm64.dmg"><img src="docs/images/download-macos.svg" width="220" alt="Download for macOS"></a>
+<a href="https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases/latest/download/openscqplus-gui-linux-x86_64"><img src="docs/images/download-linux.svg" width="220" alt="Download for Linux"></a>
 
-[Older 32-bit Android](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases/latest/download/openscqplus-android-armeabi-v7a.apk) · [All files and command line builds](https://github.com/ChethiyaNuwan/OpenSCQ-Plus/releases)
+[Older 32-bit Android](https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases/latest/download/openscqplus-android-armeabi-v7a.apk) · [All files and command line builds](https://github.com/Crescentric-Labs/OpenSCQ-Plus/releases)
 
 <br>
 
@@ -39,6 +39,8 @@ OpenSCQ+ is free software built on [OpenSCQ30](https://github.com/Oppzippy/OpenS
 
 Android, Windows, macOS and Linux share the same screens. The home screen widget is Android only. The macOS app is not notarized, so the first time, right click it and choose **Open**.
 
+**Can't connect?** Only one app can control a device at a time. Close the Soundcore app and OpenSCQ+ on your other phones and computers, then try again. On Windows and macOS, closing the window keeps OpenSCQ+ running, so use **Quit** from the tray or menu bar.
+
 ## Features
 
 - A dashboard per device: volume, playback, sound modes, equalizer and lights in one place
@@ -46,6 +48,7 @@ Android, Windows, macOS and Linux share the same screens. The home screen widget
 - Equalizer with presets, custom profiles, import and export
 - Light effects, brightness and colors: hold an effect (or right-click on a computer) to change its colors, and pick several to change them together
 - Battery and charging status, power off, and disconnect from the device list
+- Dual connections: see which phone or computer is playing, and connect, disconnect or forget saved ones
 - On macOS, a menu bar panel with battery, play controls, volume, Bass Up and the lights, which stays when the window is closed
 - On Windows, an icon next to the clock which opens a panel with the same controls, and stays when the window is closed
 - On Android, a resizable home screen widget, from just the battery up to full controls
@@ -84,7 +87,7 @@ OpenSCQ+ talks to your device over Bluetooth and stores its settings on your pho
 ## Releasing
 
 1. Once, add the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Keep the keystore safe: updates must be signed with the same key.
-2. Set the version in `android/app/build.gradle.kts` (and raise `versionCode`), `packaging/macos/Info.plist` and `packaging/windows/setup.iss`.
+2. Set the version in `android/app/build.gradle.kts` (and raise `versionCode`), `gui/Cargo.toml`, `packaging/macos/Info.plist` and `packaging/windows/setup.iss`.
 3. Push a tag such as `v1.0.0`. The build workflow drafts a release with every file attached.
 4. Check the draft and publish it.
 
