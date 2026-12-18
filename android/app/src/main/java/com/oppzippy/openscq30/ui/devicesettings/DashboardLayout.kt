@@ -14,7 +14,10 @@ private val cardTemplates = listOf(
     DashboardCard(listOf("volume", "ambientSoundMode", "bassUp", "auracast"), "soundModes"),
     DashboardCard(listOf("presetEqualizerProfile"), "equalizer"),
     DashboardCard(listOf("lightsEnabled", "lightsBrightness", "lightsMode", "buttonLight"), "lights"),
-    DashboardCard(listOf("dualConnections", "dualConnectionsDevices"), "dualConnections"),
+    DashboardCard(
+        listOf("dualConnections", "dualConnectionsDevices", "dualConnectionsPlayingDevice"),
+        "dualConnections",
+    ),
 )
 
 private val batterySettingIds = listOf("batteryLevel", "batteryLevelLeft", "batteryLevelRight", "caseBatteryLevel")

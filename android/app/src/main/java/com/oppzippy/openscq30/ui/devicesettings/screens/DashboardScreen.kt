@@ -3,6 +3,7 @@ package com.oppzippy.openscq30.ui.devicesettings.screens
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -22,20 +23,27 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,10 +65,12 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.lib.bindings.translateCategoryId
 import com.oppzippy.openscq30.lib.bindings.translateSettingId
+import com.oppzippy.openscq30.lib.wrapper.MultiSelectWithRemoveCommandInner
 import com.oppzippy.openscq30.lib.wrapper.Setting
 import com.oppzippy.openscq30.lib.wrapper.Value
 import com.oppzippy.openscq30.lib.wrapper.toValue
@@ -125,7 +135,7 @@ fun DashboardScreen(
                         onOpen = card.categoryId?.let { { onOpenCategory(it) } },
                     )
 
-                    "dualConnections" -> DevicesCard(byId, setSettings) { onOpenCategory("dualConnections") }
+                    "dualConnections" -> DevicesCard(byId, setSettings)
 
                     else -> ControlsCard(card.settingIds, byId, setSettings) {
                         card.categoryId?.let { id -> LinkRow(translateCategoryId(id)) { onOpenCategory(id) } }
@@ -514,28 +524,188 @@ private fun LinkRow(text: String, onClick: () -> Unit) {
     }
 }
 
-/** The phones and computers the device is connected to */
+/** The phones and computers the device is connected to, and those it remembers */
 @Composable
-private fun DevicesCard(settings: Map<String, Setting>, setSettings: SetSettings, onOpen: () -> Unit) {
+private fun DevicesCard(settings: Map<String, Setting>, setSettings: SetSettings) {
+    var forgetting by remember { mutableStateOf<Pair<String, String>?>(null) }
     DashboardCardSurface {
         val enabled = settings["dualConnections"] as? Setting.ToggleSetting
         if (enabled != null) {
-            ToggleTile(translateSettingId("dualConnections"), enabled.value) {
-                setSettings(listOf("dualConnections" to it.toValue()))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = enabled.value, role = Role.Switch) {
+                        setSettings(listOf("dualConnections" to it.toValue()))
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(translateSettingId("dualConnections"), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(R.string.dual_connections_help),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = enabled.value, onCheckedChange = null)
             }
         }
+
         val devices = settings["dualConnectionsDevices"] as? Setting.MultiSelectWithRemoveSetting
-        if (devices != null) {
-            Text(stringResource(R.string.connected_devices), style = MaterialTheme.typography.labelLarge)
-            // The values are addresses, which are only used to identify the devices
-            devices.setting.options.zip(devices.setting.localizedOptions).forEach { (option, name) ->
-                ToggleTile(name, option in devices.values) { connect ->
-                    val values = if (connect) devices.values + option else devices.values - option
-                    setSettings(listOf("dualConnectionsDevices" to values.toValue()))
+        if (devices == null || enabled?.value == false) return@DashboardCardSurface
+        val playing = (settings["dualConnectionsPlayingDevice"] as? Setting.InformationSetting)?.value
+        // the values are addresses, which tell apart devices with the same name
+        val (connected, saved) = devices.setting.options.zip(devices.setting.localizedOptions)
+            .partition { (address, _) -> address in devices.values }
+        val hasFreeSlot = connected.size < MAX_CONNECTIONS
+        fun setConnected(addresses: List<String>) = setSettings(listOf("dualConnectionsDevices" to addresses.toValue()))
+
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            connected.forEach { (address, name) ->
+                DeviceTile(name, address == playing, Modifier.weight(1f)) {
+                    setConnected(devices.values - address)
+                }
+            }
+            repeat(MAX_CONNECTIONS - connected.size) { FreeDeviceTile(Modifier.weight(1f)) }
+        }
+
+        if (saved.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(if (hasFreeSlot) R.string.saved_devices else R.string.saved_devices_full),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                saved.forEach { (address, name) ->
+                    SavedDeviceRow(
+                        name = name,
+                        canConnect = hasFreeSlot,
+                        onConnect = { setConnected(devices.values + address) },
+                        onForget = { forgetting = address to name },
+                    )
                 }
             }
         }
-        LinkRow(translateCategoryId("dualConnections"), onOpen)
+    }
+
+    forgetting?.let { (address, name) ->
+        AlertDialog(
+            onDismissRequest = { forgetting = null },
+            title = { Text(name) },
+            text = { Text(stringResource(R.string.forget_device_prompt)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        setSettings(
+                            listOf(
+                                "dualConnectionsDevices" to
+                                    MultiSelectWithRemoveCommandInner.Remove(address).toValue(),
+                            ),
+                        )
+                        forgetting = null
+                    },
+                ) {
+                    Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { forgetting = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+}
+
+private const val MAX_CONNECTIONS = 2
+private val deviceTileShape = RoundedCornerShape(22.dp)
+
+/** A phone or computer that is connected, lit while its sound is playing */
+@Composable
+private fun DeviceTile(name: String, isPlaying: Boolean, modifier: Modifier, onDisconnect: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier
+            .height(124.dp)
+            .clip(deviceTileShape)
+            .background(if (isPlaying) scheme.secondaryContainer else scheme.surfaceContainerHighest)
+            .then(if (isPlaying) Modifier.border(1.dp, scheme.primary, deviceTileShape) else Modifier)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .background(if (isPlaying) scheme.primary else scheme.surfaceBright, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(
+                        if (isPlaying) R.drawable.graphic_bars_24px else R.drawable.bluetooth_24px,
+                    ),
+                    contentDescription = null,
+                    tint = if (isPlaying) scheme.onPrimary else scheme.onSurface,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            FilledTonalIconButton(onClick = onDisconnect, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    painterResource(R.drawable.link_off_24px),
+                    contentDescription = stringResource(R.string.disconnect),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+        Column {
+            Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                stringResource(if (isPlaying) R.string.playing else R.string.connected),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isPlaying) scheme.primary else scheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** The place of a device that could still be connected */
+@Composable
+private fun FreeDeviceTile(modifier: Modifier) {
+    Box(
+        modifier = modifier
+            .height(124.dp)
+            .border(1.dp, MaterialTheme.colorScheme.surfaceContainerHighest, deviceTileShape)
+            .padding(16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            stringResource(R.string.free_connection),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** A device that is remembered but not connected */
+@Composable
+private fun SavedDeviceRow(name: String, canConnect: Boolean, onConnect: () -> Unit, onForget: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(16.dp))
+            .padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        TextButton(onClick = onConnect, enabled = canConnect) { Text(stringResource(R.string.connect)) }
+        IconButton(onClick = onForget) {
+            Icon(
+                painterResource(R.drawable.close_24px),
+                contentDescription = stringResource(R.string.remove),
+                modifier = Modifier.size(18.dp),
+            )
+        }
     }
 }
 
